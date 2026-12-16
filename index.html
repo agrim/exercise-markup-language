@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23006448'/%3E%3Cpath d='M16 10L6 20l10 10M24 10l10 10-10 10' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E">
+<title>Exercise Markup Language · Interactive recipe library</title>
+<meta name="description" content="Read, download and play EML 1.1 exercise recipes. Explore joints, muscle roles, equipment, timing and the MoveKit crosswalk on an interactive V3 human.">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="project.css">
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header>
+<a class="brand" href="./"><span class="mark" aria-hidden="true">{/}</span> Exercise Markup Language</a>
+<nav><a href="https://github.com/agrim/exercise-markup-language/blob/main/docs/authoring.md">Authoring guide</a>
+<a id="sibling" href="https://agrim.github.io/3d-human-exercise-model/">3D model ↗</a>
+<a href="https://github.com/agrim/exercise-markup-language">GitHub ↗</a></nav>
+</header>
+<main>
+<div class="intro"><div><small>EML 1.1 / Recipe library</small><h1>Exercise explorer</h1></div>
+<p>Choose an exercise to see how a JSON recipe controls the body, equipment and timing.</p></div>
+<div id="workspace"><p role="status">Loading the library…</p></div>
+<section id="extra"><h2>Build your first exercise</h2>
+<p>Download a recipe, adjust its phases and check it with the <a href="https://github.com/agrim/exercise-markup-language#try-it">reference compiler</a>. The <a href="https://github.com/agrim/exercise-markup-language/blob/main/docs/python-api.md">Python API</a> can also create the same JSON.</p>
+<pre>python -m eml validate goblet-squat.json --set depth=0.75</pre>
+</section>
+</main>
+<footer></footer>
+</body></html>
