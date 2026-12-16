@@ -2,6 +2,8 @@
 
 **[Explore the recipes in 3D](https://agrim.github.io/exercise-markup-language/)** · [MoveKit ID bridge](integrations/movekit/README.md) · [Build the site](website/README.md)
 
+The [interactive library](https://agrim.github.io/exercise-markup-language/) covers **716 exercises**. All 697 MoveKit IDs have a dedicated recipe. The other 19 include 11 original movements and [eight additional exercises](integrations/studio/). Try the [dumbbell goblet squat](https://agrim.github.io/exercise-markup-language/?movekit=106) and compare its grip with the [kettlebell version](https://agrim.github.io/exercise-markup-language/?movekit=298).
+
 EML describes how to demonstrate an exercise on an articulated anatomy model. An author supplies the starting pose, equipment, motions, contacts, phase timing, repetition policy and muscle roles. Built-in and user-defined exercises use the same document format and solver. Version 1.1 measures wrist, elbow and knee motion, ground clearance and intersections between free weights and the body. An author can require a specific direction, grip clearance or contact with a finite support surface. [Posture rules and examples](docs/posture.md)
 
 **[Specification](docs/specification.md)** · **[Authoring guide](docs/authoring.md)** · **[Python API](docs/python-api.md)** · **[Machine-readable interface](interface.json)** · **[Exercise catalog](exercises/)**

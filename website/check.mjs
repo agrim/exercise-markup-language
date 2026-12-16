@@ -7,7 +7,7 @@ const base = process.argv[2] || 'http://127.0.0.1:8943';
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [name,count] of [['exercise-markup-language',114],['3d-human-exercise-model',115]]) {
+    for (const [name,count] of [['exercise-markup-language',716],['3d-human-exercise-model',717]]) {
       const page = await browser.newPage({viewport:{width:1360,height:870}});
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -31,7 +31,7 @@ for (const engine of [chromium, webkit]) {
         assert.equal(JSON.parse(await page.textContent('#inspect pre')).id, 'goblet-squat');
       }
       await page.check('#linked');
-      assert.equal(await page.locator('#results a').count(),103);
+      assert.equal(await page.locator('#results a').count(),697);
       await page.fill('#search','pause squat');
       await page.click('#results a[href="?id=pause-squat"]');
       await page.waitForSelector('#steps button[data-phase="hold"]');
@@ -51,6 +51,16 @@ for (const engine of [chromium, webkit]) {
       await page.goBack();
       await page.waitForSelector('#play:enabled');
       assert.match(await page.textContent('#title'), /Two-Dumbbell/);
+      await page.goto(root + '?movekit=106&slug=dumbbell-goblet-squat');
+      await page.waitForSelector('#play:enabled');
+      assert.match(await page.textContent('#title'), /Dumbbell Goblet Squat/i);
+      await page.goto(root + '?id=studio-lever-hip-flexion');
+      await page.waitForSelector('#play:enabled');
+      assert.equal(await page.textContent('#title'), 'Lever Hip Flexion');
+      assert.equal(await page.locator('#links a').count(), 0);
+      await page.goto(root + '?movekit=106&slug=reassigned');
+      await page.waitForSelector('text=No linked recipe');
+      assert(await page.isDisabled('#play'));
       await page.goto(root + '?movekit=9999');
       await page.waitForSelector('text=No linked recipe');
       assert(await page.isDisabled('#play'));

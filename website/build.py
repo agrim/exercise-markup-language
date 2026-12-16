@@ -1,5 +1,6 @@
 """Build static Pages sites with self-contained EML and V3 resources."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -17,10 +18,31 @@ def emit(path, value):
                     encoding="utf-8")
 
 
+def compile_motion(pair):
+    path, out = pair
+    doc = load(path)
+    if doc["id"] != path.stem:
+        raise ValueError(f"Unexpected recipe identity {path}")
+    try:
+        clip = Program(doc).compile(16, strict=True)
+    except Exception as error:
+        raise ValueError(f"{path.name}: {error}") from error
+    if doc["repeat"]["mode"] != "hold" and all(
+            f["rotations"] == clip["frames"][0]["rotations"] and
+            f["positions"] == clip["frames"][0]["positions"] for f in clip["frames"]):
+        raise ValueError(f"No motion in {path}")
+    emit(out / "clips" / path.name, clip)
+    shutil.copyfile(path, out / "recipes" / path.name)
+    return doc
+
+
 def build(out, db, model):
     rows, matches = join(db)
     recipes = sorted((ROOT / "exercises").glob("*.json")) + sorted(
         (ROOT / "integrations/movekit/recipes").glob("*.json"))
+    recipes += sorted((ROOT / "integrations/studio/recipes").glob("*.json"))
+    if set(matches) != set(rows) or len(set(matches.values())) != len(matches):
+        raise ValueError("Every source ID needs an independent EML recipe")
     if model:
         runtime = model / "Revision/Sources/ExerciseDummy/Resources"
         for name in ("vertices.bin", "indices.bin", "model.json", "ATTRIBUTION.md"):
@@ -39,15 +61,13 @@ def build(out, db, model):
     for name in ("index.html", "project.css", "project.js"):
         shutil.copyfile((model or ROOT) / "website" / name, out / name)
     shutil.copyfile(ROOT / "integrations/movekit/crosswalk.json", out / "crosswalk.json")
+    if len({p.stem for p in recipes}) != len(recipes):
+        raise ValueError("Duplicate recipe ID")
     catalog = []
-    for path in recipes:
-        doc = load(path)
+    with ProcessPoolExecutor(max_workers=4) as workers:
+        docs = list(workers.map(compile_motion, ((path, out) for path in recipes)))
+    for path, doc in zip(recipes, docs, strict=True):
         key = doc["id"]
-        if key != path.stem or (out / "clips" / path.name).exists():
-            raise ValueError(f"Unexpected recipe identity {key}")
-        clip = Program(doc).compile(16, strict=True)
-        emit(out / "clips" / path.name, clip)
-        shutil.copyfile(path, out / "recipes" / path.name)
         linked = [{"id": k, "slug": rows[k]["slug"], "name": rows[k]["name"],
                    "aliases": rows[k]["aliases"]} for k, v in matches.items() if ROOT / v == path]
         catalog.append(dict(id=key, title=doc["title"], instructions=doc["instructions"],

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "studio-barbell-reverse-wrist-curl",
+    "name": "Barbell Reverse Wrist Curl",
+    "equipment": [
+      "Barbell"
+    ],
+    "recipe": "integrations/studio/recipes/studio-barbell-reverse-wrist-curl.json"
+  },
+  {
+    "id": "studio-cable-reverse-wrist-curl",
+    "name": "Cable Reverse Wrist Curl",
+    "equipment": [
+      "Cable Machine"
+    ],
+    "recipe": "integrations/studio/recipes/studio-cable-reverse-wrist-curl.json"
+  },
+  {
+    "id": "studio-band-resisted-neck-retraction",
+    "name": "Band Resisted Neck Retraction",
+    "equipment": [
+      "Band"
+    ],
+    "recipe": "integrations/studio/recipes/studio-band-resisted-neck-retraction.json"
+  },
+  {
+    "id": "studio-lying-neck-retraction-isometric",
+    "name": "Lying Neck Retraction Isometric",
+    "equipment": [
+      "Bodyweight"
+    ],
+    "recipe": "integrations/studio/recipes/studio-lying-neck-retraction-isometric.json"
+  },
+  {
+    "id": "studio-cable-isolateral-shrug",
+    "name": "Cable Isolateral Shrug",
+    "equipment": [
+      "Cable Machine"
+    ],
+    "recipe": "integrations/studio/recipes/studio-cable-isolateral-shrug.json"
+  },
+  {
+    "id": "studio-lever-hip-flexion",
+    "name": "Lever Hip Flexion",
+    "equipment": [
+      "Machine"
+    ],
+    "recipe": "integrations/studio/recipes/studio-lever-hip-flexion.json"
+  },
+  {
+    "id": "studio-suspended-inverted-shrug",
+    "name": "Suspended Inverted Shrug",
+    "equipment": [
+      "Suspension Straps"
+    ],
+    "recipe": "integrations/studio/recipes/studio-suspended-inverted-shrug.json"
+  },
+  {
+    "id": "studio-lever-seated-shrug",
+    "name": "Lever Seated Shrug",
+    "equipment": [
+      "Machine"
+    ],
+    "recipe": "integrations/studio/recipes/studio-lever-seated-shrug.json"
+  }
+]
