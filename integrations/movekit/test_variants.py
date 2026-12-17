@@ -71,3 +71,25 @@ class Catalog(unittest.TestCase):
                         self.assertLess(abs(bar[1] - point[1]), .03)
                         self.assertLess(abs(bar[0 if key == 627 else 2] -
                                             point[0 if key == 627 else 2]), .03)
+
+    def test_single_leg_squats_keep_the_free_foot_off_the_floor(self):
+        for key in (418, 573, 636):
+            with self.subTest(exercise=key):
+                for frame in self.frames(key):
+                    points = frame["landmarks"]
+                    self.assertAlmostEqual(points["leftBall"][1], 0, delta=.005)
+                    self.assertGreater(points["rightBall"][1], .12)
+
+    def test_supports_throughout_dips_curls_and_stretches(self):
+        for key, landmark, height in [
+            (44, "Palm", .462), (44, "Heel", .005), (380, "Heel", .578),
+            (393, "Heel", .032), (538, "Heel", .032), (413, "Heel", .009),
+            (565, "Ball", .003),
+        ]:
+            with self.subTest(exercise=key, support=landmark):
+                for frame in self.frames(key):
+                    for side in ("left", "right"):
+                        self.assertAlmostEqual(frame["landmarks"][side + landmark][1],
+                                               height, delta=.005)
+        for frame in self.frames(565):
+            self.assertAlmostEqual(frame["landmarks"]["rightPalm"][1], .029, delta=.005)
