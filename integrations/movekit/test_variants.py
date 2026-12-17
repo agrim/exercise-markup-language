@@ -36,6 +36,40 @@ class Catalog(unittest.TestCase):
     def frames(self, key):
         return Program(load(self.root / self.links[str(key)])).compile(16, strict=True)["frames"]
 
+    def test_seated_machine_dips_move_handles_while_assisted_dips_move_knees(self):
+        seated = self.frames(182)
+        assisted = Program(load(self.root / "exercises/assisted-dip.json")).compile(
+            16, strict=True)["frames"]
+
+        def travel(frames, group, name):
+            heights = [f[group][name][1] for f in frames]
+            return max(heights) - min(heights)
+
+        self.assertLess(travel(seated, "positions", "pelvis"), .01)
+        for side in ("left", "right"):
+            self.assertLess(travel(seated, "positions", side + "Shin"), .01)
+            self.assertGreater(travel(seated, "landmarks", side + "Grip"), .15)
+            self.assertGreater(travel(assisted, "positions", side + "Shin"), .15)
+            self.assertLess(travel(assisted, "landmarks", side + "Grip"), .01)
+
+    def test_kettlebell_sumo_deadlift_has_a_wider_planted_stance(self):
+        sumo = self.frames(173)
+        regular = Program(load(self.root / "exercises/kettlebell-deadlift.json")).compile(
+            16, strict=True)["frames"]
+
+        def widths(frames, point):
+            for f in frames:
+                feet = f["landmarks"]
+                yield feet["left" + point][0] - feet["right" + point][0]
+
+        for point in ("Heel", "Ball"):
+            self.assertGreater(min(widths(sumo, point)), max(widths(regular, point)) + .15)
+            for side in ("left", "right"):
+                foot = [f["landmarks"][side + point] for f in sumo]
+                self.assertLess(max(abs(p[1]) for p in foot), .005)
+                for axis in zip(*foot):
+                    self.assertLess(max(axis) - min(axis), .005)
+
     def test_every_id_has_a_dedicated_document(self):
         self.assertEqual(set(self.links), {str(i) for i in range(1, 698)})
         self.assertEqual(len(set(self.links.values())), 697)

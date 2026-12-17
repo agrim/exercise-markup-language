@@ -3,7 +3,8 @@
     "id": "studio-barbell-reverse-wrist-curl",
     "name": "Barbell Reverse Wrist Curl",
     "equipment": [
-      "Barbell"
+      "Barbell",
+      "Chair"
     ],
     "recipe": "integrations/studio/recipes/studio-barbell-reverse-wrist-curl.json"
   },
@@ -11,7 +12,8 @@
     "id": "studio-cable-reverse-wrist-curl",
     "name": "Cable Reverse Wrist Curl",
     "equipment": [
-      "Cable Machine"
+      "Cable Machine",
+      "Chair"
     ],
     "recipe": "integrations/studio/recipes/studio-cable-reverse-wrist-curl.json"
   },
