@@ -41,3 +41,14 @@ test('anterior support redirects breathing into the lateral shape only when pron
   assert.ok(supported.breath[1] < free.breath[1]);
   assert.ok(Math.abs(supported.supported-motion(prone,4,4,true,pad).supported)<1e-6);
 });
+
+test('sample simulated controls at fractional time, with legacy fallback', () => {
+  const track=[[0,.5,1,0,0,0,0,0,0,1],[1,0,0,0,0,0,1,1,0,0]];
+  const m=motion(pose,1,4,true,[],track);
+  assert.deepEqual([...m.breath],[.25,.375]);
+  assert.deepEqual([...m.left],[.75,0,0,0]);
+  assert.deepEqual([...m.right],[.25,.25,0,.75]);
+  assert.equal(motion(pose,4,4,true,[],track).breath[0],1);
+  track[0][0]=NaN;
+  assert.deepEqual(motion(pose,1,4,true,[],track),motion(pose,1,4,true));
+});

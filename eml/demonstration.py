@@ -3,6 +3,8 @@ import math
 from bisect import bisect_left
 
 from .posture import speed_findings
+from .retime import clock
+from .dynamics import balance, simulate
 
 SIDES = ("left", "right")
 
@@ -12,6 +14,26 @@ def clamp(x):
 
 
 def demonstrate(program, clip):
+    source = clock(program)
+    if source and not any(f["diagnostics"] for f in clip["frames"]):
+        result = []
+        for original in clip["frames"]:
+            t = original["time"]
+            frame = program.sample(source(t))
+            frame["time"] = t
+            if frame["diagnostics"] or speed_findings(result[-1] if result else None, frame):
+                source = None
+                break
+            result.append(frame)
+        else:
+            clip = {**clip, "frames": result}
+    result = coordinate(program, clip, source)
+    if any(f["diagnostics"] for f in result["frames"]):
+        return result
+    return {**result, "dynamics": simulate(result)}
+
+
+def coordinate(program, clip, source):
     frames = clip["frames"]
     if (not program.posture or program.repeat["mode"] == "hold"
             or any(program.repeat.get("travel", [])) or any(f["diagnostics"] for f in frames)
@@ -54,6 +76,12 @@ def demonstrate(program, clip):
     if max(abs(x) for sample in path for x in sample) < .04:
         return clip
 
+    if planted and not seated and not prone and excursion <= .02:
+        shifts = balance(frames, times, program.equipment)
+        path = [(*sample, *offset) for sample, offset in zip(path, shifts)]
+    else:
+        path = [(*sample, 0., 0.) for sample in path]
+
     def at(t):
         i = bisect_left(times, t)
         if not i or i == len(times):
@@ -76,7 +104,7 @@ def demonstrate(program, clip):
         # A short symmetric filter removes midrange corners. Pelvis leads the
         # load, upper back follows it, and the eyes settle last.
         past, now, future = at(t-.12), at(t), at(t+.12)
-        rise, side, reach, turn, depth = (
+        rise, side, reach, turn, depth, lateral, forward = (
             (a + 2*b + c) / 4 for a, b, c in zip(past, now, future)
         )
         drive = clamp((future[0] - past[0]) * 4)
@@ -124,9 +152,9 @@ def demonstrate(program, clip):
             else:
                 # Shift pressure over the planted feet. IK redistributes this
                 # displacement across both ankles, knees and hips.
-                root[0] += strength * (.016*side - .005*turn)
+                root[0] += strength * (.011*side - .005*turn + lateral)
                 root[1] += strength * (.008*lift - .006*passage - .003*drive)
-                root[2] += strength * (.013*lift - .018*reach + .006*drive)
+                root[2] += strength * (.010*lift - .012*reach + .006*drive + forward)
                 bend("spine", -1.6*reach - 1.25*passage + .7*rise, 1.6*turn, .9*side)
                 bend("chest", -1.45*passage + .8*rise - .6*drive, -4*turn, 1.4*side)
 
@@ -147,7 +175,8 @@ def demonstrate(program, clip):
         result = []
         for t, authored in zip(times, frames):
             adjust = response(t, amount)
-            frame = program.sample(t, adjust=adjust) if adjust else authored
+            frame = program.sample(source(t) if source else t, adjust=adjust) if adjust else authored
+            frame["time"] = t
             if frame["diagnostics"] or speed_findings(result[-1] if result else None, frame, 0):
                 break
             result.append(frame)

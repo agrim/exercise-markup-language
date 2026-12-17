@@ -88,4 +88,51 @@ class DemonstrationTests(TestCase):
             for point in ("leftPalm", "rightPalm", "leftBall", "rightBall"):
                 self.assertLess(dist(a["landmarks"][point], b["landmarks"][point]), .001)
         hold = exercise("plank")
-        self.assertEqual(hold.compile(12), hold.demonstration(12))
+        held = hold.demonstration(12)
+        track = held.pop("dynamics")
+        self.assertEqual(hold.compile(12), held)
+        self.assertGreater(max(v[0] for v in track)-min(v[0] for v in track), .75)
+
+    def test_video_clock_preserves_phases_and_edited_recipes(self):
+        from eml.retime import PROFILES, clock
+        for name in PROFILES:
+            directory = ROOT / ("integrations/movekit/recipes" if name.startswith("mk-") else "exercises")
+            doc = load(directory / (name + ".json"))
+            program = Program(doc)
+            source = clock(program)
+            self.assertIsNotNone(source, name)
+            self.assertTrue(all(source(t) == t for t in [0, *program.end_times]))
+            samples = [source(i*program.duration/300) for i in range(301)]
+            self.assertTrue(all(a < b for a,b in zip(samples,samples[1:])))
+            clip = program.demonstration(16)
+            self.assertTrue(all(not f["diagnostics"] for f in clip["frames"]))
+            track = clip["dynamics"]
+            self.assertEqual(track[0],track[-1])
+            self.assertTrue(all(len(row)==10 and all(0<=v<=1 for v in row) for row in track))
+            doc["phases"][0]["seconds"] *= 1.2
+            self.assertIsNone(clock(Program(doc)))
+
+    def test_effort_reverses_breath_and_dynamic_response_survives_resampling(self):
+        for name, sign in [("bodyweight-squat", -1),("dumbbell-shoulder-press", 1)]:
+            p = exercise(name)
+            samples = [p.demonstration(fps)["dynamics"] for fps in (12, 24)]
+            for track in samples:
+                self.assertGreater(sign*(track[0][0]-track[len(track)//2][0]), .4)
+                self.assertTrue(any(abs(x[0]-x[1])>.03 for x in track))
+            self.assertLess(max(dist(a,b) for a,b in zip(*samples)), .08)
+
+    def test_rest_and_effort_do_not_cancel_during_shallow_movements(self):
+        for key in ("single-leg-balance-reach", "hammer-strength-single-arm-high-row",
+                    "wide-grip-seated-cable-row"):
+            path = ROOT / "integrations/movekit/recipes" / ("mk-" + key + ".json")
+            ribs = [row[0] for row in Program(load(path)).demonstration(16)["dynamics"]]
+            self.assertGreater(max(ribs)-min(ribs), .50, key)
+
+    def test_hand_load_and_inertia_change_tissue_response(self):
+        from eml.dynamics import simulate
+        clip = exercise("dumbbell-shoulder-press").compile(16)
+        loaded = simulate(clip)
+        free = simulate({**clip, "equipment": []})
+        self.assertGreater(max(a[4]-b[4] for a,b in zip(loaded,free)), .02)
+        # At matching joint angles a shortening muscle differs from a lengthening one.
+        self.assertGreater(max(abs(a[2]-b[2]) for a,b in zip(loaded,reversed(loaded))), .02)

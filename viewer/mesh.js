@@ -26,7 +26,7 @@ function transform(q,p,size=[1,1,1]) {
           ...mul(rotate(q,[0,0,1]),size[2]),0,...p,1];
 }
 // Evaluate at playback time, including interpolated poses and static holds.
-function surfaceMotion(p, time, duration, detailed=false, supports=[]) {
+function surfaceMotion(p, time, duration, detailed=false, supports=[], track) {
   const axis=(a,b)=>norm(sub(p[b],p[a]));
   const torso=axis('pelvis','neck');
   function side(s) {
@@ -50,6 +50,16 @@ function surfaceMotion(p, time, duration, detailed=false, supports=[]) {
     }
     const facing=cross(axis('rightUpperArm','leftUpperArm'),torso);
     const load=supports.some(s=>s.body==='chest')?Math.min(1,Math.max(0,(-facing[1]-.2)/.5)):0;
+    if (Array.isArray(track) && track.length>=2 && track.length<=3601) {
+      const x=Math.min(1,Math.max(0,time/duration))*(track.length-1);
+      const i=Math.min(Math.floor(x),track.length-2);
+      const a=track[i], b=track[i+1];
+      if ([a,b].every(r=>Array.isArray(r)&&r.length===10&&r.every(v=>Number.isFinite(v)&&v>=0&&v<=1))) {
+        const v=a.map((value,j)=>value+(b[j]-value)*(x-i));
+        return {left:v.slice(2,6),right:v.slice(6),supported:v[0]*load,
+          breath:[v[0]*(1-load),v[1]*(1-.65*load)]};
+      }
+    }
     const ribs=breath(.065);
     return {left:side('left'),right:side('right'),supported:ribs*load,
       breath:[ribs*(1-load),breath(.015)*(1-.65*load)]};
@@ -464,7 +474,7 @@ export class Atlas {
     gl.bindVertexArray(this.parts.plane.vao);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,this.parts.plane.count);gl.depthMask(true);
     this.uniforms(this.body);
     const detailed=this.model.correctiveFormat===1;
-    const motion=surfaceMotion(frame.positions,this.time,this.clip.duration,detailed,frame.supports);
+    const motion=surfaceMotion(frame.positions,this.time,this.clip.duration,detailed,frame.supports,this.clip.dynamics);
     if(detailed)gl.uniform1f(this.body.u.supported,motion.supported);
     gl.uniform4fv(this.body.u.muscleLeft,motion.left);
     gl.uniform4fv(this.body.u.muscleRight,motion.right);

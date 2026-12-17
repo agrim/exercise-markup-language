@@ -4,7 +4,7 @@
 
 [The crosswalk](crosswalk.json) pairs **697 MoveKit IDs with 697 different EML 1.1 documents**. It links 97 core exercises and 600 [additional recipes](recipes/). The remaining 11 core exercises and [eight Studio additions](../studio/) stay outside the crosswalk. Their IDs are local to EML.
 
-All demonstrations are independent interpretations. The models have independent provenance. No MoveKit animation, poster, or commercial instruction was used. Source metadata identifies the exercise and equipment. EML defines the pose, apparatus, phase timing, muscle roles and cues.
+All demonstrations are independent interpretations. The models have independent provenance. The V4 review compared eight watermarked MoveKit previews for cadence and variant differences. No MoveKit media is distributed or used to fit motion. Source metadata identifies the exercise and equipment. EML defines the pose, apparatus, phase timing, muscle roles and cues.
 
 For example, compare [dumbbell](https://agrim.github.io/exercise-markup-language/?movekit=106) and [kettlebell](https://agrim.github.io/exercise-markup-language/?movekit=298) goblet squats. The two-dumbbell single-leg hinge (357), unloaded hinge (199) and original one-dumbbell EML exercise use separate recipes. Use exact string IDs and verify slugs. The browser accepts an optional slug guard, such as `?movekit=106&slug=dumbbell-goblet-squat`. Unrecognized pairs leave the player disabled.
 
