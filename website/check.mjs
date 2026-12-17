@@ -53,6 +53,8 @@ for (const engine of [chromium, webkit]) {
       assert.match(await page.textContent('#title'), /Two-Dumbbell/);
       await page.goto(root + '?movekit=106&slug=dumbbell-goblet-squat');
       await page.waitForSelector('#play:enabled');
+      assert.equal(await page.getAttribute('#links a:last-child', 'href'),
+        'https://agrim.github.io/3d-human-exercise-model/embed.html?movekit=106&slug=dumbbell-goblet-squat');
       assert.match(await page.textContent('#title'), /Dumbbell Goblet Squat/i);
       await page.goto(root + '?id=studio-lever-hip-flexion');
       await page.waitForSelector('#play:enabled');

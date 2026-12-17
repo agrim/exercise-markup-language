@@ -60,6 +60,9 @@ def build(out, db, model):
         shutil.copyfile(ROOT / name, out / Path(name).name)
     for name in ("index.html", "project.css", "project.js"):
         shutil.copyfile((model or ROOT) / "website" / name, out / name)
+    if model and (model / "website/embed.html").is_file():
+        for name in ("embed.html", "embed.js", "embed.css"):
+            shutil.copyfile(model / "website" / name, out / name)
     shutil.copyfile(ROOT / "integrations/movekit/crosswalk.json", out / "crosswalk.json")
     if len({p.stem for p in recipes}) != len(recipes):
         raise ValueError("Duplicate recipe ID")

@@ -12,6 +12,10 @@ EML describes how to demonstrate an exercise on an articulated anatomy model. An
 
 The reference implementation includes the [anatomy dummy](anatomy/README.md), a local interactive [viewer](viewer/), the JSON Schema, reusable posture and motion definitions, and a gym equipment registry. Equipment instances have named, adjustable sockets for grips, supports and machine attachments.
 
+## From a database ID to an animation
+
+Inspect the [EML recipe for MoveKit #106](https://agrim.github.io/exercise-markup-language/?movekit=106&slug=dumbbell-goblet-squat) or [embed the Interactive 3D Human Exercise Model](https://agrim.github.io/3d-human-exercise-model/embed.html?movekit=106&slug=dumbbell-goblet-squat). Match by string ID and slug. The [offline exporter](integrations/web/README.md) packages recipes, animation frames, geometry and attribution for apps that host their own assets.
+
 ## Try it
 
 Use Python 3.11 or later from the repository root.
