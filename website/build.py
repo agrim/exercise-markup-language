@@ -24,7 +24,7 @@ def compile_motion(pair):
     if doc["id"] != path.stem:
         raise ValueError(f"Unexpected recipe identity {path}")
     try:
-        clip = Program(doc).compile(16, strict=True)
+        clip = Program(doc).demonstration(16, strict=True)
     except Exception as error:
         raise ValueError(f"{path.name}: {error}") from error
     if doc["repeat"]["mode"] != "hold" and all(

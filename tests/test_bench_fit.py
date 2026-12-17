@@ -47,10 +47,12 @@ class BenchSupportTests(unittest.TestCase):
             apparatus = p.equipment[0]
             parts = p.kit[apparatus["kind"]]["visual"]
             back = {"leg-press": 8, "chest-supported-dumbbell-row": 0}.get(name, 1)
-            for phase in range(len(p.doc["phases"])):
-                for fraction in (0, .5, 1):
-                    with self.subTest(name=name, phase=phase, fraction=fraction):
-                        frame = p.segment(phase, fraction)
+            # Check authored poses as well as intermediate frames after the
+            # demonstration layer has adjusted the chest, neck and shoulders.
+            reference = (p.segment(i, u) for i in range(len(p.doc["phases"])) for u in (0, .5, 1))
+            for mode, frames in (("reference", reference), ("playback", p.demonstration(12)["frames"])):
+                for frame in frames:
+                    with self.subTest(name=name, mode=mode, time=frame["time"]):
                         world = Rotation.from_quat([frame["rotations"][j] for j in names]).as_matrix()
                         for i, joint in enumerate(joints):
                             if joint["parent"] >= 0:

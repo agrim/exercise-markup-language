@@ -127,7 +127,7 @@ def export_bundle(mapping, output, *, eml_root=DEFAULT_ROOT, fps=12):
             if math.ceil(program.duration * fps) + 1 + len(program.end_times) > MAX_FRAMES:
                 raise ValueError(f"{entry['exercise_id']}: lower fps or shorten the recipe; "
                                  f"this exporter allows at most {MAX_FRAMES} samples per cycle")
-            clip = program.compile(fps, strict=True)
+            clip = program.demonstration(fps, strict=True)
             write_json(stage / clip_name, clip)
             versions.add(clip["eml"])
             manifest["entries"].append({

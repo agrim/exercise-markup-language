@@ -75,16 +75,8 @@
     "lower-rack-left": {
       "extends": "lower-ready",
       "joints": {
-        "leftUpperArm": [
-          -25,
-          0,
-          16
-        ],
-        "leftForearm": [
-          -112,
-          0,
-          0
-        ]
+        "leftUpperArm": [-40, 26, 16],
+        "leftForearm": [-115, -6, 0]
       }
     },
     "lower-floor-pull": {"extends": "standing", "root": [0, -0.28817, -0.14], "joints": {"pelvis": [52, 0, 0], "spine": [3, 0, 0], "neck": [-37, 0, 0], "bothThigh": [-104, 0, 0], "bothShin": [100, 0, 0], "bothFoot": [-48, 0, 0], "bothUpperArm": [-53, 0, 0], "bothForearm": [-6, 0, 0]}},
@@ -434,21 +426,9 @@
     },
     "lower-single-overhead-drive": {
       "joints": {
-        "leftUpperArm": [
-          -103,
-          0,
-          12
-        ],
-        "leftForearm": [
-          105,
-          0,
-          0
-        ],
-        "leftClavicle": [
-          0,
-          0,
-          10
-        ]
+        "leftUpperArm": [-123, -5, -25],
+        "leftForearm": [105, 1, 0],
+        "leftClavicle": [0, 0, 15]
       }
     },
     "lower-stand-from-floor": {

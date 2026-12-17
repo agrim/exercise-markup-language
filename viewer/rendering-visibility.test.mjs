@@ -22,7 +22,7 @@ test('resuming rendering draws the current frame rather than a stale skipped fra
  bounds:{center:[0,0,0]},floor:{u:{model:0}},body:{u:{}},prop:{},parts:{plane:{vao:0,count:6}},model:{joints:[],groups:[],indexCount:3},wristJoints:[],uniforms(){}};
  // draw references the production transform helpers; inject minimal equivalents
  // for this GL-dispatch regression, not a geometry correctness assertion.
- const withHelpers=runInNewContext('class TestAtlas {\n'+source.slice(start)+'\nTestAtlas.prototype.draw',{transform:()=>[],identity:[],sub:()=>[],rotate:()=>[],qmul:()=>[],norm:()=>[],mul:()=>[]});
+ const withHelpers=runInNewContext('class TestAtlas {\n'+source.slice(start)+'\nTestAtlas.prototype.draw',{surfaceMotion:()=>({left:[],right:[],breath:[]}),transform:()=>[],identity:[],sub:()=>[],rotate:()=>[],qmul:()=>[],norm:()=>[],mul:()=>[]});
  withHelpers.call(atlas);assert.equal(calls.length,0);
  atlas.renderingSkipped=false;withHelpers.call(atlas);assert.equal(atlas.frame,frame);assert.ok(calls.some(([name])=>name==='drawElements'));
 });

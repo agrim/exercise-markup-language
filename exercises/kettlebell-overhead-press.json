@@ -14,13 +14,10 @@
     {
       "id": "bell",
       "kind": "kettlebell",
+      "rotation": [-157, 0, 0],
       "follow": {
         "joint": "leftHand",
-        "offset": [
-          0.01,
-          -0.162,
-          0.05
-        ],
+        "offset": [0.01, 0.010845, 0.085166],
         "grip": true
       }
     }

@@ -28,6 +28,12 @@ python -m viewer
 
 For an installable CLI and library, run `python -m pip install .` from the checkout. The resulting `eml` command includes the registries, 108 recipes and portable anatomy buffers. The source checkout includes the interactive viewer. The editable V3 Blender master lives in the [model repository](https://github.com/agrim/3d-human-exercise-model/tree/main/V3).
 
+### V4 demonstration playback
+
+Use `Program(recipe).demonstration(16, strict=True)` for display. The viewer, website and web exporter use this path for both JSON and fluent recipes. `Program.compile`, `sample` and the CLI compiler keep the authored reference motion for measurement and editing.
+
+For supported EML 1.1 stances, playback derives small balance and shoulder adjustments from the solved hand and pelvis trajectories. It solves contacts again and checks the resulting poses and speeds. If necessary, it reduces the adjustment for the whole clip or returns the reference motion. Travelling repetitions, anchored roots, invalid previews and static holds keep their reference joint tracks. The atlas animates breathing and muscle contours from time and pose, including while playing a hold. These are visual cues. Highlight colors still come from authored muscle roles.
+
 The viewer displays the bundled mesh and serves assets locally. Choose a catalog exercise or open your own JSON file. A structurally valid raw file can be previewed with per-frame findings. The CLI rejects a failed posture check when compiling. To check every catalog entry and see diagnostics in machine-readable form, run `python -m eml catalog -o out/report.json`.
 
 ## Author at different levels

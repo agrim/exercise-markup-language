@@ -36,13 +36,13 @@
       "seconds": 0.8,
       "ease": "ease-in",
       "actions": [{"use": "upper-elbow-flexion-midrange", "amount": 1}],
-      "items": {"weight": {"position": [0.00037, 1.0204, 0.33277]}}
+      "items": {"weight": {"position": [0.00037, 1.0204, 0.33277], "controlPosition": [0.00037, 0.88167, 0.29965]}}
     },
     {
       "id": "curl",
       "seconds": 0.8,
       "actions": [{"use": "upper-elbow-flexion", "amount": 1}],
-      "items": {"weight": {"position": [0.00037, 1.33687, 0.23558]}},
+      "items": {"weight": {"position": [0.00037, 1.33687, 0.23558], "controlPosition": [0.00037, 1.15913, 0.36589]}},
       "ease": "ease-out"
     },
     {
@@ -50,13 +50,13 @@
       "seconds": 0.8,
       "ease": "ease-in",
       "actions": [{"use": "upper-elbow-flexion-midrange", "amount": 1}],
-      "items": {"weight": {"position": [0.00037, 1.0204, 0.33277]}}
+      "items": {"weight": {"position": [0.00037, 1.0204, 0.33277], "controlPosition": [0.00037, 1.15913, 0.36589]}}
     },
     {
       "id": "extend",
       "seconds": 0.8,
       "actions": [],
-      "items": {"weight": {"position": [0.00037, 0.78194, 0.10311]}},
+      "items": {"weight": {"position": [0.00037, 0.78194, 0.10311], "controlPosition": [0.00037, 0.88167, 0.29965]}},
       "ease": "ease-out"
     }
   ],

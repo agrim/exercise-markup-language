@@ -25,6 +25,26 @@ function transform(q,p,size=[1,1,1]) {
   return [...mul(rotate(q,[1,0,0]),size[0]),0,...mul(rotate(q,[0,1,0]),size[1]),0,
           ...mul(rotate(q,[0,0,1]),size[2]),0,...p,1];
 }
+// Evaluate at playback time, including interpolated poses and static holds.
+function surfaceMotion(p, time, duration) {
+  const axis=(a,b)=>norm(sub(p[b],p[a]));
+  const torso=axis('pelvis','neck');
+  function side(s) {
+    const arm=axis(s+'UpperArm',s+'Forearm'), thigh=axis(s+'Thigh',s+'Shin');
+    return [
+      .5-.5*dot(arm,axis(s+'Forearm',s+'Hand')),
+      .5-.5*dot(thigh,axis(s+'Shin',s+'Foot')),
+      .5+.5*dot(arm,torso), .5+.5*dot(thigh,torso)
+    ];
+  }
+  // A full breath per slow repetition, with the abdomen leading the ribs.
+  // Attenuate fast cycles. Periodic phases keep scrubbing and loops deterministic.
+  const phase=2*Math.PI*Math.max(1,Math.round(duration/4))*time/duration;
+  const depth=Math.min(1,duration/3);
+  return {left:side('left'),right:side('right'),
+    breath:[depth*(.5+.5*Math.cos(phase-.45)),depth*(.5+.5*Math.cos(phase-.13))]};
+}
+
 const common = `uniform vec3 center, right, up, eye; uniform vec2 extent;
 vec4 project(vec3 pos){vec3 p=pos-center;return vec4(dot(p,right)/extent.x,dot(p,up)/extent.y,-dot(p,eye)/8.,1.);}`;
 const vertex = `#version 300 es
@@ -34,6 +54,43 @@ layout(location=2) in uvec4 joints;layout(location=3) in vec4 weights;
 layout(location=4) in uint group;layout(location=5) in uint ao;
 uniform mat4 skin[51];uniform vec4 palette[32];uniform vec2 sides;
 uniform vec4 wristPivots[2],wristTurns[2];
+uniform vec4 muscleLeft, muscleRight;
+uniform vec2 breath;
+// Smooth fields in bind space, in metres. Never split the skin at a material seam.
+float belly(float d) {
+    float b = max(0.0, 1.0 - d*d);
+    return b*b;
+}
+vec3 shape(vec3 p, vec4 muscle, vec2 breath) {
+    float x = abs(p.x), y = p.y, z = p.z;
+    float arm = smoothstep(0.135, 0.179, x);
+    float front = smoothstep(-0.045, 0.090, z);
+    float ribs = belly((y - 1.235)/0.225) * (1.0-arm) * breath.x;
+    float abdomen = belly((y - 1.070)/0.180) * (1.0-arm) * breath.y;
+    p.x += p.x * (0.044*ribs + 0.020*abdomen);
+    p.y += 0.008*ribs * front;
+    p.z += (0.012*ribs + 0.009*abdomen) * front;
+
+    // Elbow flexion shortens the anterior belly and lengthens the posterior one.
+    float upper = arm * belly((y - 1.255)/0.133);
+    float flex = muscle.x - 0.24;
+    float biceps = smoothstep(-0.025, 0.040, z);
+    p.z += upper * flex * (0.004 + 0.010*biceps);
+    p.y += upper * flex * biceps * 0.009;
+    float cap = arm * belly((y - 1.362)/0.108) * muscle.z;
+    p.x += sign(p.x) * cap * 0.006;
+    p.y += cap * 0.006;
+
+    // Knee bend and hip folding redistribute thigh, hamstring and glute volume.
+    float leg = 1.0 - smoothstep(0.134, 0.169, x);
+    float thigh = leg * belly((y - 0.670)/0.208);
+    float knee = muscle.y - 0.15;
+    p.z -= thigh * (0.007*knee - 0.005*muscle.w*(1.0-front));
+    p.y += thigh * knee * (0.013*front - 0.007);
+    p.z -= 0.010 * leg * belly((y - 0.855)/0.14) * (1.0-front) * muscle.w;
+    p.z += 0.005 * belly((y - 0.298)/0.151) * (1.0-front) * knee;
+    return p;
+}
 out vec3 surface,n,world;out float visibility;out vec2 fiber;
 ${common}
 void main(){
@@ -53,7 +110,8 @@ void main(){
   vec4 mat=palette[group];surface=mat.rgb;
   if(mat.a<0.)surface=mix(vec3(.48,.55,.59),surface,mix(sides.y,sides.x,smoothstep(-.01,.01,pos.x)));
   uint light=ao&255u;visibility=light==0u?1.:float(light-1u)/254.;
-  world=(m*vec4(pos,1.)).xyz;gl_Position=project(world);
+  vec3 deformed=shape(pos,mix(muscleRight,muscleLeft,smoothstep(-.035,.035,pos.x)),breath);
+  world=(m*vec4(deformed,1.)).xyz;gl_Position=project(world);
 }`;
 const fragment = `#version 300 es
 precision highp float;in vec3 surface,n,world;in float visibility;in vec2 fiber;out vec4 color;uniform vec3 eye;
@@ -351,6 +409,10 @@ export class Atlas {
     this.uniforms(this.floor);gl.uniformMatrix4fv(this.floor.u.model,false,transform(identity,[this.bounds.center[0],-.018,this.bounds.center[2]],[12,1,12]));
     gl.bindVertexArray(this.parts.plane.vao);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,this.parts.plane.count);gl.depthMask(true);
     this.uniforms(this.body);
+    const motion=surfaceMotion(frame.positions,this.time,this.clip.duration);
+    gl.uniform4fv(this.body.u.muscleLeft,motion.left);
+    gl.uniform4fv(this.body.u.muscleRight,motion.right);
+    gl.uniform2fv(this.body.u.breath,motion.breath);
     const worlds=[],bones=[];
     this.model.joints.forEach((j,i)=>{
       const q=frame.rotations[j.name],world=j.parent<0?q:qmul(worlds[j.parent],q);worlds.push(world);

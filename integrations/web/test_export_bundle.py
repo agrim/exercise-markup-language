@@ -85,7 +85,7 @@ class EMLWebExportTests(unittest.TestCase):
         source = self.root / "editable-recipe.json"
         original_bytes = (DEFAULT_ROOT / "exercises/plank.json").read_bytes()
         source.write_bytes(original_bytes)
-        expected_clip = Program(load(source)).compile(1, strict=True)
+        expected_clip = Program(load(source)).demonstration(1, strict=True)
         changed_recipe = load(source)
         changed_recipe["id"] = "edited-plank"
         changed_recipe["parameters"]["hold-seconds"]["default"] = 9

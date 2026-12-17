@@ -425,15 +425,15 @@ class Program:
         stance = [c for c in self.stance if c["effector"] not in explicit]
         return stance + base + self.phase_pins.get(phase.get("id"), [])
 
-    def sample(self, seconds, cycle=0):
+    def sample(self, seconds, cycle=0, *, adjust=None):
         if not math.isfinite(seconds) or not 0 <= seconds <= self.duration + 1e-8:
             raise Error("time", "/time", "Time is outside the cycle")
         i = min(bisect_left(self.end_times, seconds), len(self.end_times) - 1)
         start = self.end_times[i - 1] if i else 0
         u = min(1, max(0, (seconds - start) / (self.end_times[i] - start)))
-        return self.segment(i, u, cycle)
+        return self.segment(i, u, cycle, adjust=adjust)
 
-    def segment(self, i, u, cycle=0):
+    def segment(self, i, u, cycle=0, *, adjust=None):
         phase = self.doc["phases"][i]
         ease = phase.get("ease", "smooth")
         if ease == "ease-in":
@@ -452,6 +452,8 @@ class Program:
             j: mix(a[1].get(j, ZERO), b[1].get(j, ZERO), t)
             for j in a[1].keys() | b[1].keys()
         }
+        if adjust is not None:
+            adjust(root, joints)
         items = self.interpolate_items(i, t)
         anchors = {
             k: [x + d for x, d in zip(v, offset)] for k, v in self.anchors.items()
@@ -651,3 +653,9 @@ class Program:
         if self.focus:
             out["sideFocus"] = self.focus
         return out
+
+    def demonstration(self, fps, strict=True):
+        """Compile a display clip with support-aware secondary motion."""
+        from .demonstration import demonstrate
+
+        return demonstrate(self, self.compile(fps, strict=strict))

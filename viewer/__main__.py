@@ -113,7 +113,7 @@ class Viewer(BaseHTTPRequestHandler):
                     },
                     422,
                 )
-            self.json(program.compile(self.server.fps, strict=False))
+            self.json(program.demonstration(self.server.fps, strict=False))
         except (Error, TypeError, KeyError, ValueError) as error:
             self.json({"error": str(error)}, 422)
 
