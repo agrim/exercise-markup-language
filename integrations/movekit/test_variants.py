@@ -93,3 +93,13 @@ class Catalog(unittest.TestCase):
                                                height, delta=.005)
         for frame in self.frames(565):
             self.assertAlmostEqual(frame["landmarks"]["rightPalm"][1], .029, delta=.005)
+
+    def test_platforms_and_rail_reach_the_floor(self):
+        equipment = load(self.root / "library/equipment.json")
+        for key in (26, 39, 272, 363, 418, 548, 586, 596, 691, 693):
+            recipe = load(self.root / self.links[str(key)])
+            support = recipe["equipment"][0]
+            parts = equipment[support["kind"]]["visual"]
+            bottom = min(p["position"][1] - p["dimensions"][1] / 2 for p in parts)
+            with self.subTest(exercise=key):
+                self.assertAlmostEqual(support["position"][1] + bottom, 0, delta=.001)
