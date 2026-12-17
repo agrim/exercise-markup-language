@@ -28,3 +28,16 @@ test('elbow flexion changes the corresponding arm in any world orientation', () 
   assert.deepEqual(bent.right, motion(pose, 0, 3).right);
   assert.deepEqual(bent.left, motion(turned, 0, 3).left);
 });
+
+test('anterior support redirects breathing into the lateral shape only when prone', () => {
+  const prone = Object.fromEntries(Object.entries(pose).map(([k,[x,y,z]]) => [k,[x,-z,y]]));
+  const pad = [{body:'chest',surface:'bench'}];
+  const free = motion(prone,0,4,true);
+  const supported = motion(prone,0,4,true,pad);
+  assert.equal(free.supported,0);
+  assert.equal(supported.breath[0],0);
+  assert.equal(supported.supported,free.breath[0]);
+  assert.equal(motion(pose,0,4,true,pad).supported,0);
+  assert.ok(supported.breath[1] < free.breath[1]);
+  assert.ok(Math.abs(supported.supported-motion(prone,4,4,true,pad).supported)<1e-6);
+});

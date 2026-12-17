@@ -43,18 +43,31 @@ def build(out, db, model):
     recipes += sorted((ROOT / "integrations/studio/recipes").glob("*.json"))
     if set(matches) != set(rows) or len(set(matches.values())) != len(matches):
         raise ValueError("Every source ID needs an independent EML recipe")
+    anatomy = ROOT / "anatomy"
     if model:
         runtime = model / "Revision/Sources/ExerciseDummy/Resources"
         for name in ("vertices.bin", "indices.bin", "model.json", "ATTRIBUTION.md"):
             if (runtime / name).read_bytes() != (ROOT / "anatomy" / name).read_bytes():
                 raise ValueError(f"V3 and EML disagree on {name}")
+        detailed = model / "V4/Resources"
+        if detailed.is_dir():
+            reference = load(anatomy / "model.json")
+            mesh = load(detailed / "model.json")
+            for field in ("joints", "landmarks", "groups", "handBindings", "wristPivots"):
+                if mesh[field] != reference[field]:
+                    raise ValueError(f"V4 and EML disagree on {field}")
+            if (mesh.get("correctiveFormat") != 1
+                    or (detailed / "vertices.bin").stat().st_size != 88 * mesh["vertexCount"]
+                    or (detailed / "indices.bin").stat().st_size != 4 * mesh["indexCount"]):
+                raise ValueError("Incomplete V4 anatomy, check Git LFS")
+            anatomy = detailed
         recipes.append(model / "V3/Examples/squat-and-curl.json")
     out.mkdir(parents=True, exist_ok=False)
     (out / "clips").mkdir()
     (out / "recipes").mkdir()
     (out / ".nojekyll").touch()
     for name in ("vertices.bin", "indices.bin", "model.json", "ATTRIBUTION.md"):
-        shutil.copyfile(ROOT / "anatomy" / name, out / name)
+        shutil.copyfile(anatomy / name, out / name)
     for name in ("viewer/mesh.js", "viewer/camera-controls.js", "library/equipment.json",
                  "website/site.js", "website/base.css", "LICENSE"):
         shutil.copyfile(ROOT / name, out / Path(name).name)

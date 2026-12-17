@@ -26,7 +26,7 @@ function transform(q,p,size=[1,1,1]) {
           ...mul(rotate(q,[0,0,1]),size[2]),0,...p,1];
 }
 // Evaluate at playback time, including interpolated poses and static holds.
-function surfaceMotion(p, time, duration) {
+function surfaceMotion(p, time, duration, detailed=false, supports=[]) {
   const axis=(a,b)=>norm(sub(p[b],p[a]));
   const torso=axis('pelvis','neck');
   function side(s) {
@@ -41,6 +41,19 @@ function surfaceMotion(p, time, duration) {
   // Attenuate fast cycles. Periodic phases keep scrubbing and loops deterministic.
   const phase=2*Math.PI*Math.max(1,Math.round(duration/4))*time/duration;
   const depth=Math.min(1,duration/3);
+  if(detailed){
+    const cycles=phase/(2*Math.PI);
+    function breath(delay) {
+      const t=cycles-delay-Math.floor(cycles-delay);
+      const u=t<.56?1-t/.56:Math.max(0,(t-.60)/.40);
+      return depth*u*u*(3-2*u);
+    }
+    const facing=cross(axis('rightUpperArm','leftUpperArm'),torso);
+    const load=supports.some(s=>s.body==='chest')?Math.min(1,Math.max(0,(-facing[1]-.2)/.5)):0;
+    const ribs=breath(.065);
+    return {left:side('left'),right:side('right'),supported:ribs*load,
+      breath:[ribs*(1-load),breath(.015)*(1-.65*load)]};
+  }
   return {left:side('left'),right:side('right'),
     breath:[depth*(.5+.5*Math.cos(phase-.45)),depth*(.5+.5*Math.cos(phase-.13))]};
 }
@@ -56,6 +69,24 @@ uniform mat4 skin[51];uniform vec4 palette[32];uniform vec2 sides;
 uniform vec4 wristPivots[2],wristTurns[2];
 uniform vec4 muscleLeft, muscleRight;
 uniform vec2 breath;
+uniform bool detailed;
+uniform float supported;
+layout(location=6) in vec4 key0;
+layout(location=7) in vec4 key1;
+layout(location=8) in vec4 key2;
+layout(location=9) in vec4 key3;
+layout(location=10) in vec4 key4;
+layout(location=11) in vec4 key5;
+layout(location=12) in vec4 key6;
+layout(location=13) in vec4 key7;
+float shapeWeight(int channel) {
+  if(channel==1)return breath.x;
+  if(channel==2)return breath.y;
+  if(channel==11)return supported;
+  if(channel>=3 && channel<=6)return muscleLeft[channel-3];
+  if(channel>=7 && channel<=10)return muscleRight[channel-7];
+  return 0.;
+}
 // Smooth fields in bind space, in metres. Never split the skin at a material seam.
 float belly(float d) {
     float b = max(0.0, 1.0 - d*d);
@@ -105,12 +136,23 @@ void main(){
     mat3 delta=mat3(skin[int(p.w)])*(k*(2.*t*(w/n-q.w))+k*k*(2.*t*(t/n-1.)))*((a+b)/255.);
     m[0].xyz+=delta[0];m[1].xyz+=delta[1];m[2].xyz+=delta[2];m[3].xyz-=delta*p.xyz;
   }
+  vec3 deformed=pos, direction=normal;
+  if(detailed) {
+    vec4 delta[8]=vec4[8](key0,key1,key2,key3,key4,key5,key6,key7);
+    for(int i=0;i<8;i+=2) {
+      if(delta[i].w==0.)break;
+      float weight=shapeWeight(int(delta[i].w));
+      deformed+=delta[i].xyz*(.000001*weight);
+      direction+=delta[i+1].xyz*(.008*weight);
+    }
+  } else {
+    deformed=shape(pos,mix(muscleRight,muscleLeft,smoothstep(-.035,.035,pos.x)),breath);
+  }
   vec3 a=m[0].xyz,b=m[1].xyz,c=m[2].xyz;
-  n=mat3(cross(b,c),cross(c,a),cross(a,b))*normal*sign(dot(a,cross(b,c)));
+  n=mat3(cross(b,c),cross(c,a),cross(a,b))*direction*sign(dot(a,cross(b,c)));
   vec4 mat=palette[group];surface=mat.rgb;
   if(mat.a<0.)surface=mix(vec3(.48,.55,.59),surface,mix(sides.y,sides.x,smoothstep(-.01,.01,pos.x)));
   uint light=ao&255u;visibility=light==0u?1.:float(light-1u)/254.;
-  vec3 deformed=shape(pos,mix(muscleRight,muscleLeft,smoothstep(-.035,.035,pos.x)),breath);
   world=(m*vec4(deformed,1.)).xyz;gl_Position=project(world);
 }`;
 const fragment = `#version 300 es
@@ -272,6 +314,18 @@ export class Atlas {
         [2,4,gl.UNSIGNED_BYTE,24,true,false],[3,4,gl.UNSIGNED_BYTE,28,false,true],[4,1,gl.UNSIGNED_INT,32,true,false],[5,1,gl.UNSIGNED_INT,36,true,false]]) {
         gl.enableVertexAttribArray(slot);if(integer)gl.vertexAttribIPointer(slot,n,type,40,off);else gl.vertexAttribPointer(slot,n,type,normalized,40,off);
       }
+      if(model.correctiveFormat!=null) {
+        if(model.correctiveFormat!==1 || vertices.byteLength!==model.vertexCount*88)
+          throw new Error('Invalid corrective shape stream');
+        // Extra stream follows the original 40-byte bind records in this VBO.
+        for(let slot=0;slot<8;slot++) {
+          gl.enableVertexAttribArray(6+slot);
+          const offset=model.vertexCount*40+Math.floor(slot/2)*12;
+          gl.vertexAttribPointer(6+slot,4,slot%2?gl.BYTE:gl.SHORT,false,48,offset+(slot%2)*8);
+        }
+        gl.useProgram(this.body.program);
+        gl.uniform1i(this.body.u.detailed,1);
+      }
       this.parts=Object.fromEntries(['box','rod','sphere','plane'].map(name=>[name,mesh(gl,this.resources,primitive(name))]));
       gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       this.yaw=25;this.pitch=8;this.zoom=1;this.time=0;
@@ -409,7 +463,9 @@ export class Atlas {
     this.uniforms(this.floor);gl.uniformMatrix4fv(this.floor.u.model,false,transform(identity,[this.bounds.center[0],-.018,this.bounds.center[2]],[12,1,12]));
     gl.bindVertexArray(this.parts.plane.vao);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,this.parts.plane.count);gl.depthMask(true);
     this.uniforms(this.body);
-    const motion=surfaceMotion(frame.positions,this.time,this.clip.duration);
+    const detailed=this.model.correctiveFormat===1;
+    const motion=surfaceMotion(frame.positions,this.time,this.clip.duration,detailed,frame.supports);
+    if(detailed)gl.uniform1f(this.body.u.supported,motion.supported);
     gl.uniform4fv(this.body.u.muscleLeft,motion.left);
     gl.uniform4fv(this.body.u.muscleRight,motion.right);
     gl.uniform2fv(this.body.u.breath,motion.breath);
