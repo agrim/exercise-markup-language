@@ -120,7 +120,9 @@ class DemonstrationTests(TestCase):
         from eml.video_timing import TIMING as previous
         from eml.reference_timing import CORRECTIONS
         from eml.loop_timing import LOOPS
-        TIMING = previous | CORRECTIONS | LOOPS
+        from eml.capture_timing import CAPTURE
+        TIMING = previous | CORRECTIONS | LOOPS | CAPTURE
+        self.assertFalse(CAPTURE.keys() & (previous.keys() | CORRECTIONS.keys() | LOOPS.keys()))
         found = set()
         for directory in ("exercises", "integrations/movekit/recipes", "integrations/studio/recipes"):
             for path in (ROOT / directory).glob("*.json"):

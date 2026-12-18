@@ -32,7 +32,8 @@ def clock(program):
         key = fingerprint(program)
         from .reference_timing import CORRECTIONS
         from .loop_timing import LOOPS
-        match = TIMING.get(key) or CORRECTIONS.get(key) or LOOPS.get(key)
+        from .capture_timing import CAPTURE
+        match = TIMING.get(key) or CORRECTIONS.get(key) or LOOPS.get(key) or CAPTURE.get(key)
         if match:
             profile = (key, *match[1])
     if not profile or fingerprint(program) != profile[0]:
