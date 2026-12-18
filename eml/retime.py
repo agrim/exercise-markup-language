@@ -21,9 +21,13 @@ PROFILES = {
 }
 
 
+def fingerprint(program):
+    return hashlib.sha256(json.dumps(program.doc, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def clock(program):
     profile = PROFILES.get(program.doc["id"])
-    if not profile or hashlib.sha256(json.dumps(program.doc, sort_keys=True).encode()).hexdigest()[:16] != profile[0]:
+    if not profile or fingerprint(program) != profile[0]:
         return None
     _, slope, *skew = profile
 

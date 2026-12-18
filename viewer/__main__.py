@@ -9,6 +9,7 @@ from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 from eml import Program
+from eml.ground import preview_fps
 from eml.data import ROOT, Error, load, registry, schema, validator
 
 
@@ -106,14 +107,15 @@ class Viewer(BaseHTTPRequestHandler):
         try:
             self.server.refresh_registry()
             program = Program(doc, parameters)
-            if program.duration * self.server.fps + len(program.doc["phases"]) > 3600:
+            fps = preview_fps(program, self.server.fps)
+            if program.duration * fps + len(program.doc["phases"]) > 3600:
                 return self.json(
                     {
                         "error": "Viewer preview exceeds 3,600 samples; lower --fps or shorten the cycle."
                     },
                     422,
                 )
-            self.json(program.demonstration(self.server.fps, strict=False))
+            self.json(program.demonstration(fps, strict=False))
         except (Error, TypeError, KeyError, ValueError) as error:
             self.json({"error": str(error)}, 422)
 

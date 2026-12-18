@@ -14,6 +14,13 @@ def exercise(name):
 
 
 class DemonstrationTests(TestCase):
+    def test_grid_roundoff_never_adds_a_second_endpoint(self):
+        program = Program(load(ROOT / "integrations/movekit/recipes/mk-barbell-power-snatch.json"))
+        for rate in (12, 16, 30):
+            times = [f["time"] for f in program.demonstration(rate)["frames"]]
+            self.assertTrue(all(b-a > 1e-10 for a, b in zip(times, times[1:])))
+            self.assertEqual(times[-1], program.duration)
+
     def test_standing_press_balances_without_slipping(self):
         program = exercise("overhead-press")
         source = program.compile(12)
@@ -21,6 +28,11 @@ class DemonstrationTests(TestCase):
         self.assertEqual(program.compile(12), source)
         self.assertEqual(frames[0], source["frames"][0])
         self.assertEqual(frames[-1], source["frames"][-1])
+        middle = min(frames, key=lambda f: abs(f["time"]-program.duration/4))
+        for side in ("left", "right"):
+            elbow = middle["positions"][side+"Forearm"]
+            self.assertGreater(elbow[2], .06)
+            self.assertLess(abs(elbow[0]), .42)
         for joint, minimum, maximum in [
             ("pelvis", .012, .035), ("leftShin", .009, .03), ("head", .025, .065)
         ]:
@@ -136,3 +148,67 @@ class DemonstrationTests(TestCase):
         self.assertGreater(max(a[4]-b[4] for a,b in zip(loaded,free)), .02)
         # At matching joint angles a shortening muscle differs from a lengthening one.
         self.assertGreater(max(abs(a[2]-b[2]) for a,b in zip(loaded,reversed(loaded))), .02)
+
+    def test_stride_and_jump_contacts_and_profile_guards(self):
+        from eml.ground import CATALOG, preview_fps
+        for name in CATALOG:
+            doc = load(ROOT/"integrations/movekit/recipes"/(name+".json"))
+            program = Program(doc)
+            self.assertEqual(preview_fps(program, 12), 30, name)
+            frames = program.demonstration(30)["frames"]
+            floor = [min(f["landmarks"][s+j][1] for s in ("left","right")
+                         for j in ("Heel","Ball")) for f in frames]
+            self.assertTrue(all(not f["diagnostics"] for f in frames), name)
+            self.assertAlmostEqual(min(floor), .003, places=5, msg=name)
+            if program.repeat["mode"] == "loop":
+                for j in frames[0]["positions"]:
+                    self.assertLess(dist(frames[0]["positions"][j],frames[-1]["positions"][j]), 1e-6, (name,j))
+            if name in ("mk-single-leg-bound", "mk-single-leg-hop"):
+                self.assertTrue(all(f["landmarks"]["rightBall"][1] > .10 for f in frames))
+            if name == "mk-skater-bound":
+                self.assertGreater(frames[0]["landmarks"]["leftBall"][1], .10)
+                self.assertGreater(frames[-1]["landmarks"]["rightBall"][1], .10)
+            if name == "mk-jumping-jack":
+                flights = sum(a < .01 <= b for a,b in zip(floor,floor[1:]))
+                self.assertEqual(flights, 2)
+                wide = min(frames, key=lambda f: abs(f["time"]-program.duration/2))
+                self.assertGreater(wide["positions"]["leftFoot"][0], .32)
+                self.assertLess(wide["landmarks"]["leftBall"][1], .005)
+            if name == "mk-running-intervals":
+                for side in ("left","right"):
+                    self.assertTrue(any(f["landmarks"][side+"Ball"][1] < .005 for f in frames))
+                    self.assertTrue(any(abs(f["rotations"][side+"Toe"][0]) > .18 for f in frames))
+                    self.assertGreater(abs(frames[0]["rotations"][side+"Index1"][0]),.15)
+                self.assertGreater(max(floor), .02)
+            doc["phases"][0]["seconds"] += .1
+            self.assertEqual(preview_fps(Program(doc), 12), 12)
+
+    def test_unpinned_row_and_seated_raise_move_the_shoulder_girdle(self):
+        for name in ("mk-dumbbell-row-bilateral", "mk-dumbbell-seated-lateral-raises"):
+            program = Program(load(ROOT/"integrations/movekit/recipes"/(name+".json")))
+            frames = program.demonstration(16)["frames"]
+            def travel(j):
+                return max(dist(f["positions"][j],frames[0]["positions"][j]) for f in frames)
+            self.assertGreater(travel("leftUpperArm"),.012)
+            self.assertLess(travel("pelvis"),1e-6)
+            self.assertLess(travel("leftFoot"),1e-6)
+            self.assertTrue(all(not f["diagnostics"] for f in frames))
+
+    def test_cycle_keeps_turning_with_hands_on_the_bars(self):
+        from eml.ground import CYCLING, preview_fps
+        for name in CYCLING:
+            doc = load(ROOT/"integrations/movekit/recipes"/(name+".json"))
+            program = Program(doc)
+            self.assertEqual(preview_fps(program, 12), 30)
+            frames = program.demonstration(30, strict=True)["frames"]
+            self.assertGreater(max(abs(f["rotations"]["spine"][2]) for f in frames), .006)
+            for side in ("left", "right"):
+                palm, ball = side+"Palm", side+"Ball"
+                start = frames[0]["landmarks"]
+                for a, b in zip(frames, frames[1:]):
+                    self.assertLess(dist(start[palm], b["landmarks"][palm]), .001, name)
+                    speed = dist(a["landmarks"][ball], b["landmarks"][ball])/(b["time"]-a["time"])
+                    self.assertTrue(.81 < speed*program.duration < .90, (name, speed))
+                self.assertLess(dist(start[ball], frames[-1]["landmarks"][ball]), .001)
+            doc["phases"][1]["seconds"] *= 1.2
+            self.assertEqual(preview_fps(Program(doc), 12), 12)

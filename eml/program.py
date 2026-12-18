@@ -452,8 +452,9 @@ class Program:
             j: mix(a[1].get(j, ZERO), b[1].get(j, ZERO), t)
             for j in a[1].keys() | b[1].keys()
         }
-        if adjust is not None:
-            adjust(root, joints)
+        # A demonstration may supply transient constraints. Keep them
+        # separate from the document, phase caches and analytical solver.
+        playback = adjust(root, joints) if adjust is not None else None
         items = self.interpolate_items(i, t)
         anchors = {
             k: [x + d for x, d in zip(v, offset)] for k, v in self.anchors.items()
@@ -505,6 +506,15 @@ class Program:
                     ]["sockets"][target["socket"]]
                 target = {"point": mix(self.entry_cache[key][c["effector"]], goal, t)}
             contacts.append({**c, "target": target})
+        if playback:
+            extra, poles = playback
+            contacts = [{**c, "pole": poles[c["effector"]]}
+                        if c["effector"] in poles and "pole" not in c else c for c in contacts]
+            if extra:
+                # Scheduled contacts replace the corresponding authored
+                # sample only for a fingerprint-matched demonstration.
+                replaced = {c["effector"] for c in extra}
+                contacts = [c for c in contacts if c["effector"] not in replaced] + extra
         frame = self.raw([root, joints], items, contacts, anchors)
         if anchor:
             actual = frame["positions"][joint]
@@ -587,9 +597,17 @@ class Program:
                 "Lower the frame rate or divide this program into shorter sequences",
             )
         # Include every authored transition, even when fps doesn't divide its time.
-        times = sorted(
-            set([self.duration * i / n for i in range(n + 1)] + self.end_times)
-        )
+        # Roundoff can place the grid one ulp either side of a key, creating
+        # two poses at the same instant and subnormal quaternion components.
+        # Keep authored keys verbatim, excluding only coincident grid points.
+        times = self.end_times.copy()
+        for i in range(n):
+            t = self.duration * i / n
+            index = bisect_left(self.end_times, t)
+            if all(abs(t-key) > 8*math.ulp(self.duration)
+                   for key in self.end_times[max(0, index-1):index+1]):
+                times.append(t)
+        times.sort()
         from .posture import speed_findings
 
         previous = None

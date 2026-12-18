@@ -10,6 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from eml import Program, load
+from eml.ground import preview_fps
 from integrations.movekit.bridge import join
 
 
@@ -24,7 +25,8 @@ def compile_motion(pair):
     if doc["id"] != path.stem:
         raise ValueError(f"Unexpected recipe identity {path}")
     try:
-        clip = Program(doc).demonstration(16, strict=True)
+        program = Program(doc)
+        clip = program.demonstration(preview_fps(program, 16), strict=True)
     except Exception as error:
         raise ValueError(f"{path.name}: {error}") from error
     if doc["repeat"]["mode"] != "hold" and all(

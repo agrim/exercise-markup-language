@@ -3,7 +3,10 @@ import math
 from bisect import bisect_left
 
 from .posture import speed_findings
-from .retime import clock
+from .retime import clock, fingerprint
+from .kinematics import rotate, sub, unit
+from .flow import movement
+from .ground import schedule
 from .dynamics import balance, simulate
 
 SIDES = ("left", "right")
@@ -36,15 +39,73 @@ def demonstrate(program, clip):
 def coordinate(program, clip, source):
     frames = clip["frames"]
     if (not program.posture or program.repeat["mode"] == "hold"
+            or any(program.repeat.get("travel", [])) or any(f["diagnostics"] for f in frames)):
+        return clip
+    base = response_builder(program, clip)
+    plant = schedule(program)
+    follow = movement(program, frames, plant is not None)
+    press = program.doc["id"] in ("overhead-press","mk-smith-machine-overhead-press") and fingerprint(program) in (
+        "246af91c04306cfc", "e21ae650e21f1ea6")
+    # Back off the whole take if the secondary path violates a grip, floor
+    # contact, pad, clearance or velocity constraint. Never patch one frame.
+    attempts = [(1, 1), (.65, .55), (.3, .22)]
+    if base:
+        attempts.extend([(1, 0), (.5, 0), (.25, 0)])
+    elif plant:
+        attempts.append((0, 0))
+    for primary, secondary in attempts:
+        result = []
+        for authored in frames:
+            t = authored["time"]
+            at = source(t) if source else t
+            transfer = base(t, primary) if base else None
+            chain = follow(t, at, secondary) if secondary else None
+
+            def adjust(root, joints):
+                contacts, poles = [], {}
+                if chain:
+                    chain(root, joints)
+                if transfer:
+                    transfer(root, joints)
+                if plant:
+                    plant(t, root, joints, contacts)
+                if press:
+                    # Roll the elbow plane forward through the face pass.
+                    # The bar path, both grips and the limb lengths stay fixed.
+                    p = authored["positions"]
+                    for s, sign in (("left",1),("right",-1)):
+                        shoulder = p[s+"UpperArm"]
+                        ray = unit(sub(p[s+"Hand"], shoulder))
+                        angle = -sign*secondary*.39*math.sin(2*math.pi*t/program.duration)**2
+                        turn = (*(x*math.sin(angle) for x in ray),math.cos(angle))
+                        poles[s+"Grip"] = rotate(turn,sub(p[s+"Forearm"],shoulder))
+                return contacts, poles
+
+            if transfer or chain or plant:
+                frame = program.sample(at, adjust=adjust)
+                frame["time"] = t
+            else:
+                frame = authored
+            if frame["diagnostics"] or speed_findings(result[-1] if result else None, frame):
+                break
+            result.append(frame)
+        else:
+            return {**clip, "frames": result}
+    return clip
+
+
+def response_builder(program, clip):
+    frames = clip["frames"]
+    if (not program.posture or program.repeat["mode"] == "hold"
             or any(program.repeat.get("travel", [])) or any(f["diagnostics"] for f in frames)
             or program.doc.get("rootAnchor")):
-        return clip
+        return None
     # Do not change support during steps, reaches, or transfers to another apparatus.
     common = None
     for phase in program.doc["phases"]:
         pins = program.effective_contacts(phase)
         if phase.get("rootAnchor") or any(c.get("engage") == "reach" for c in pins):
-            return clip
+            return None
         points = {c["effector"] for c in pins}
         common = points if common is None else common & points
     start = frames[0]["positions"]
@@ -54,11 +115,11 @@ def coordinate(program, clip, source):
              all(side + tip in common for side in SIDES for tip in ("Palm", "Ball")))
     planted = all(side + "Heel" in common for side in SIDES)
     if not prone and not (upright and planted and height >= .37):
-        return clip
+        return None
     seated = not prone and height < .59
     excursion = max(math.dist(f["positions"]["pelvis"], start["pelvis"]) for f in frames)
     if seated and excursion > .02:
-        return clip
+        return None
 
     times = [f["time"] for f in frames]
     # Use the solved path, including hand IK. Distances are in metres. Opposing
@@ -74,7 +135,7 @@ def coordinate(program, clip, source):
 
     path = [signals(f["positions"]) for f in frames]
     if max(abs(x) for sample in path for x in sample) < .04:
-        return clip
+        return None
 
     if planted and not seated and not prone and excursion <= .02:
         shifts = balance(frames, times, program.equipment)
@@ -169,17 +230,4 @@ def coordinate(program, clip, source):
                      sign * (1.3*rise - .85*drive + sign*.9*side))
         return adjust
 
-    # A support or joint limit can leave very little room for follow-through.
-    # Reduce the entire take together, never snap back for individual frames.
-    for amount in (1, .5, .25):
-        result = []
-        for t, authored in zip(times, frames):
-            adjust = response(t, amount)
-            frame = program.sample(source(t) if source else t, adjust=adjust) if adjust else authored
-            frame["time"] = t
-            if frame["diagnostics"] or speed_findings(result[-1] if result else None, frame, 0):
-                break
-            result.append(frame)
-        else:
-            return {**clip, "frames": result}
-    return clip
+    return response
