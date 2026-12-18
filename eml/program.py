@@ -676,4 +676,7 @@ class Program:
         """Compile a display clip with support-aware secondary motion."""
         from .demonstration import demonstrate
 
-        return demonstrate(self, self.compile(fps, strict=strict))
+        from .alignment import aligned
+
+        display = aligned(self)
+        return demonstrate(display, display.compile(fps, strict=strict), recipe=self)

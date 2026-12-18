@@ -107,7 +107,9 @@ class DemonstrationTests(TestCase):
 
     def test_camera_clocks_preserve_boundaries_and_resolved_inputs(self):
         from eml.retime import clock, fingerprint
-        from eml.video_timing import TIMING
+        from eml.video_timing import TIMING as previous
+        from eml.reference_timing import CORRECTIONS
+        TIMING = previous | CORRECTIONS
         found = set()
         for directory in ("exercises", "integrations/movekit/recipes", "integrations/studio/recipes"):
             for path in (ROOT / directory).glob("*.json"):
@@ -254,6 +256,40 @@ class DemonstrationTests(TestCase):
         raw = p.compile(16)
         self.assertNotEqual(simulate(raw,profile),simulate(raw))
         self.assertEqual(simulate(raw,custom),simulate(raw))
+
+    def test_back_rack_grips_do_not_change_the_reference_program(self):
+        from eml.alignment import aligned
+        p = exercise("squat")
+        original = p.compile(12)
+        frames = p.demonstration(12)["frames"]
+        self.assertEqual(original, p.compile(12))
+        self.assertAlmostEqual(original["frames"][0]["landmarks"]["leftGrip"][0], .25)
+        for f in frames:
+            bar = f["equipment"]["bar"]["sockets"]
+            self.assertAlmostEqual(dist(bar["leftGrip"],bar["rightGrip"]), .90)
+            for hand in ("leftGrip","rightGrip"):
+                self.assertLess(dist(f["landmarks"][hand],bar[hand]), .001)
+        edited = Program(load(ROOT/"exercises/squat.json"), {"depth":.86})
+        self.assertIs(edited,aligned(edited))
+
+    def test_support_foot_and_loaded_arm_during_get_up(self):
+        for name in ("mk-turkish-get-up","mk-kettlebell-turkish-get-up","mk-dumbbell-turkish-get-up"):
+            p = Program(load(ROOT / "integrations/movekit/recipes" / (name+".json")))
+            frames = p.demonstration(16)["frames"]
+            for f in frames:
+                self.assertLess(dist(f["landmarks"]["leftHeel"], [.132,.003,.422]),.001)
+                self.assertLess(f["landmarks"]["leftBall"][1],.005)
+                pos = f["positions"]
+                self.assertGreater(pos["leftHand"][1]-pos["leftUpperArm"][1],.48)
+            self.assertLess(min(f["positions"]["rightShin"][1] for f in frames),.09)
+            self.assertGreater(max(f["positions"]["pelvis"][1] for f in frames),.82)
+
+    def test_prone_reaches_spread_outward(self):
+        p = Program(load(ROOT/"integrations/movekit/recipes/mk-prone-y-t-raises.json"))
+        frames = p.demonstration(16)["frames"]
+        for frame in frames:
+            self.assertGreater(frame["positions"]["leftHand"][0],.25)
+            self.assertLess(frame["positions"]["rightHand"][0],-.25)
 
     def test_loaded_phase_clock_preserves_authored_boundaries(self):
         from eml.physiology import Profile

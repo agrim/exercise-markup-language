@@ -30,7 +30,8 @@ def clock(program):
     if not profile:
         from .video_timing import TIMING
         key = fingerprint(program)
-        match = TIMING.get(key)
+        from .reference_timing import CORRECTIONS
+        match = TIMING.get(key) or CORRECTIONS.get(key)
         if match:
             profile = (key, *match[1])
     if not profile or fingerprint(program) != profile[0]:

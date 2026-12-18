@@ -17,9 +17,12 @@ def clamp(x):
     return min(1.0, max(-1.0, x))
 
 
-def demonstrate(program, clip):
-    profile = Profile(program)
-    source = clock(program) or profile.resistance_clock(program)
+def demonstrate(program, clip, *, recipe=None):
+    # Calibrations identify the original authored recipe even when the
+    # demonstration has a corrected setup with a different grip or stance.
+    recipe = program if recipe is None else recipe
+    profile = Profile(recipe)
+    source = clock(recipe) or profile.resistance_clock(program)
     if source and not any(f["diagnostics"] for f in clip["frames"]):
         result = []
         for original in clip["frames"]:
