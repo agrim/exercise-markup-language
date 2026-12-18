@@ -1,4 +1,4 @@
-"""Phase-local playback corrections fitted to MM-Fit RGB in V4/compare_video.py.
+"""Phase-local playback corrections fitted to RGB video in V4/compare_video.py.
 
 David Strömbäck, Sangxia Huang & Valentin Radu, https://doi.org/10.5281/zenodo.7672767
 (CC BY 4.0). Derived from Simple Trainer's development split only. Coefficients
@@ -27,6 +27,12 @@ def fingerprint(program):
 
 def clock(program):
     profile = PROFILES.get(program.doc["id"])
+    if not profile:
+        from .video_timing import TIMING
+        key = fingerprint(program)
+        match = TIMING.get(key)
+        if match:
+            profile = (key, *match[1])
     if not profile or fingerprint(program) != profile[0]:
         return None
     _, slope, *skew = profile

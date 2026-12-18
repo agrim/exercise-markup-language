@@ -8,6 +8,7 @@ from .kinematics import rotate, sub, unit
 from .flow import movement
 from .ground import schedule
 from .dynamics import balance, simulate
+from .physiology import Profile
 
 SIDES = ("left", "right")
 
@@ -17,7 +18,8 @@ def clamp(x):
 
 
 def demonstrate(program, clip):
-    source = clock(program)
+    profile = Profile(program)
+    source = clock(program) or profile.resistance_clock(program)
     if source and not any(f["diagnostics"] for f in clip["frames"]):
         result = []
         for original in clip["frames"]:
@@ -30,13 +32,13 @@ def demonstrate(program, clip):
             result.append(frame)
         else:
             clip = {**clip, "frames": result}
-    result = coordinate(program, clip, source)
+    result = coordinate(program, clip, source, profile)
     if any(f["diagnostics"] for f in result["frames"]):
         return result
-    return {**result, "dynamics": simulate(result)}
+    return {**result, "dynamics": simulate(result, profile)}
 
 
-def coordinate(program, clip, source):
+def coordinate(program, clip, source, profile):
     frames = clip["frames"]
     if (not program.posture or program.repeat["mode"] == "hold"
             or any(program.repeat.get("travel", [])) or any(f["diagnostics"] for f in frames)):
@@ -69,6 +71,8 @@ def coordinate(program, clip, source):
                     transfer(root, joints)
                 if plant:
                     plant(t, root, joints, contacts)
+                if secondary and (chain or profile.capture):
+                    profile.pose(t, secondary, joints, bool(transfer) and not authored["supports"])
                 if press:
                     # Roll the elbow plane forward through the face pass.
                     # The bar path, both grips and the limb lengths stay fixed.
@@ -81,7 +85,7 @@ def coordinate(program, clip, source):
                         poles[s+"Grip"] = rotate(turn,sub(p[s+"Forearm"],shoulder))
                 return contacts, poles
 
-            if transfer or chain or plant:
+            if transfer or chain or plant or profile.capture:
                 frame = program.sample(at, adjust=adjust)
                 frame["time"] = t
             else:

@@ -105,6 +105,27 @@ class DemonstrationTests(TestCase):
         self.assertEqual(hold.compile(12), held)
         self.assertGreater(max(v[0] for v in track)-min(v[0] for v in track), .75)
 
+    def test_camera_clocks_preserve_boundaries_and_resolved_inputs(self):
+        from eml.retime import clock, fingerprint
+        from eml.video_timing import TIMING
+        found = set()
+        for directory in ("exercises", "integrations/movekit/recipes", "integrations/studio/recipes"):
+            for path in (ROOT / directory).glob("*.json"):
+                program = Program(load(path))
+                tag = fingerprint(program)
+                if tag not in TIMING:
+                    continue
+                found.add(tag)
+                source = clock(program)
+                self.assertEqual(len(TIMING[tag][1]), len(program.end_times)+1)
+                self.assertTrue(all(source(t) == t for t in [0, *program.end_times]))
+                samples = [source(i*program.duration/300) for i in range(301)]
+                self.assertTrue(all(a < b for a,b in zip(samples,samples[1:])))
+                program.doc["phases"][0]["seconds"] = 3.14159
+                self.assertIsNone(clock(program))
+        self.assertEqual(found, set(TIMING))
+        self.assertIn(fingerprint(exercise("dumbbell-front-raise")), found)
+
     def test_video_clock_preserves_phases_and_edited_recipes(self):
         from eml.retime import PROFILES, clock
         for name in PROFILES:
@@ -214,3 +235,47 @@ class DemonstrationTests(TestCase):
                 self.assertLess(dist(start[ball], frames[-1]["landmarks"][ball]), .001)
             doc["phases"][1]["seconds"] *= 1.2
             self.assertEqual(preview_fps(Program(doc), 12), 12)
+
+    def test_baked_controls_are_bounded_and_only_apply_to_exact_recipes(self):
+        from eml.physiology import Profile
+        from eml.baked import MUSCLES, OPTICAL
+        self.assertTrue(set(OPTICAL).issubset(MUSCLES))
+        self.assertTrue(all(len(bytes.fromhex(row)) == 250 for row in MUSCLES.values()))
+        p = exercise("bodyweight-squat")
+        profile = Profile(p)
+        self.assertEqual(profile.capture[0], profile.capture[-1])
+        self.assertEqual(profile.load[0], profile.load[-1])
+        doc = load(ROOT/"exercises/bodyweight-squat.json")
+        doc["phases"][0]["seconds"] *= .83
+        custom = Profile(Program(doc))
+        self.assertIsNone(custom.load)
+        self.assertIsNone(custom.capture)
+        from eml.dynamics import simulate
+        raw = p.compile(16)
+        self.assertNotEqual(simulate(raw,profile),simulate(raw))
+        self.assertEqual(simulate(raw,custom),simulate(raw))
+
+    def test_loaded_phase_clock_preserves_authored_boundaries(self):
+        from eml.physiology import Profile
+        p = exercise("chin-up")
+        source = Profile(p).resistance_clock(p)
+        self.assertIsNotNone(source)
+        self.assertTrue(all(source(t)==t for t in [0,*p.end_times]))
+        times = [source(p.duration*i/200) for i in range(201)]
+        self.assertTrue(all(b>a for a,b in zip(times,times[1:])))
+        self.assertGreater(max(abs(t-p.duration*i/200) for i,t in enumerate(times)),.0001)
+        for name in ("push-up","plank","overhead-press"):
+            p = exercise(name)
+            self.assertIsNone(Profile(p).resistance_clock(p))
+
+    def test_optical_cues_move_the_arms_without_moving_the_soles(self):
+        from unittest.mock import patch
+        p = exercise("bodyweight-squat")
+        with patch("eml.physiology.OPTICAL",{}):
+            baseline = p.demonstration(16)["frames"]
+        after = p.demonstration(16,strict=True)["frames"]
+        for a,b in zip(baseline,after):
+            for side in ("left","right"):
+                self.assertLess(dist(a["landmarks"][side+"Ball"],b["landmarks"][side+"Ball"]),.001)
+        self.assertGreater(max(dist(a["positions"]["leftHand"],b["positions"]["leftHand"])
+                               for a,b in zip(baseline,after)),.03)

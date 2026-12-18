@@ -82,11 +82,18 @@ def tissue(frame, equipment):
     return center(frame, equipment)[1], response
 
 
-def simulate(clip):
+def simulate(clip, profile=None):
     """Bake uniform, seekable 0..1 controls. No integrator runs on the render thread."""
     frames, duration = clip["frames"], clip["duration"]
     times = [f["time"] for f in frames]
     signals = [tissue(f, clip["equipment"]) for f in frames]
+    loaded = profile is not None and profile.load is not None
+    if loaded:
+        pressures = []
+        for i,(height,angles) in enumerate(signals):
+            load,shapes = profile.tissue(times[i],angles)
+            pressures.append(load)
+            signals[i] = (height,shapes)
     count = min(3600, max(12, ceil(duration*16)))
     steps = min(8, max(1, ceil(duration/count*96)))
     dt = duration/(count*steps)
@@ -131,6 +138,10 @@ def simulate(clip):
         rest = .5+.46*cos(phase+.15*sin(phase))
         pressure = depth*(rest*(1-.78*effort)+.78*effort*(1-lift))
         brace = .15*max(joints[3], joints[7])
+        if loaded:
+            tension = pressures[i-1]+u*(pressures[i]-pressures[i-1])
+            brace += .36*tension
+            pressure *= 1-.14*tension
         targets = [pressure+.16*(shape[1]-shape[0]), pressure*(1-brace)+brace, *joints]
         if not periodic and n == 0:
             shape = targets.copy()
