@@ -202,7 +202,11 @@ def cycling(program):
             contacts.append(dict(effector=s+"Ball", target={"point":point},
                                  pole=[sign*.065,.66,1], rotation=[6+sign*5*sin(angle),0,0]))
             p = first["positions"]
-            contacts.append(dict(effector=s+"Palm", target={"point":first["landmarks"][s+"Palm"]},
+            # Turn the forearm before wrapping the hand over the bar.
+            relax(program.solver.rig, joints, s, sign*135, 1.)
+            socket = "pivot2" if sign == 1 else "pivot3"
+            contacts.append(dict(effector=s+"Grip", target={"item":"item-0", "socket":socket},
+                                 rotation=[-100,0,180],
                                  pole=sub(p[s+"Forearm"], p[s+"UpperArm"])))
     return pedal
 

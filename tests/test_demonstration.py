@@ -203,10 +203,12 @@ class DemonstrationTests(TestCase):
             frames = program.demonstration(30, strict=True)["frames"]
             self.assertGreater(max(abs(f["rotations"]["spine"][2]) for f in frames), .006)
             for side in ("left", "right"):
-                palm, ball = side+"Palm", side+"Ball"
+                grip, ball = side+"Grip", side+"Ball"
+                socket = "pivot2" if side == "left" else "pivot3"
                 start = frames[0]["landmarks"]
                 for a, b in zip(frames, frames[1:]):
-                    self.assertLess(dist(start[palm], b["landmarks"][palm]), .001, name)
+                    bar = b["equipment"]["item-0"]["sockets"][socket]
+                    self.assertLess(dist(bar, b["landmarks"][grip]), .001, name)
                     speed = dist(a["landmarks"][ball], b["landmarks"][ball])/(b["time"]-a["time"])
                     self.assertTrue(.81 < speed*program.duration < .90, (name, speed))
                 self.assertLess(dist(start[ball], frames[-1]["landmarks"][ball]), .001)
