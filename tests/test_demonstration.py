@@ -38,7 +38,11 @@ class DemonstrationTests(TestCase):
         ]:
             motion = max(dist(f["positions"][joint], frames[0]["positions"][joint]) for f in frames)
             self.assertTrue(minimum < motion < maximum, (joint, motion))
-        for f, initial in zip(frames, source["frames"]):
+        from eml.retime import clock
+        timing = clock(program)
+        self.assertIsNotNone(timing)
+        for f in frames:
+            initial = program.sample(timing(f["time"]))
             self.assertFalse(f["diagnostics"])
             self.assertLess(dist(f["equipment"]["weight"]["position"],
                                  initial["equipment"]["weight"]["position"]), 1e-10)
@@ -95,8 +99,14 @@ class DemonstrationTests(TestCase):
         after = program.demonstration(12)["frames"]
         self.assertTrue(any(a["rotations"]["leftClavicle"] != b["rotations"]["leftClavicle"]
                             for a, b in zip(before, after)))
+        from eml.retime import clock
+        timing = clock(program)
+        self.assertIsNotNone(timing)
         for a, b in zip(before, after):
-            self.assertEqual(a["positions"]["leftShin"], b["positions"]["leftShin"])
+            expected = program.sample(timing(b["time"]))
+            for side in ("left", "right"):
+                name = side + "Shin"
+                self.assertEqual(expected["positions"][name], b["positions"][name])
             for point in ("leftPalm", "rightPalm", "leftBall", "rightBall"):
                 self.assertLess(dist(a["landmarks"][point], b["landmarks"][point]), .001)
         hold = exercise("plank")
@@ -109,7 +119,8 @@ class DemonstrationTests(TestCase):
         from eml.retime import clock, fingerprint
         from eml.video_timing import TIMING as previous
         from eml.reference_timing import CORRECTIONS
-        TIMING = previous | CORRECTIONS
+        from eml.loop_timing import LOOPS
+        TIMING = previous | CORRECTIONS | LOOPS
         found = set()
         for directory in ("exercises", "integrations/movekit/recipes", "integrations/studio/recipes"):
             for path in (ROOT / directory).glob("*.json"):
