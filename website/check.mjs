@@ -7,7 +7,7 @@ const base = process.argv[2] || 'http://127.0.0.1:8943';
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [name,count] of [['exercise-markup-language',716],['3d-human-exercise-model',717]]) {
+    for (const [name,count] of [['exercise-markup-language',727],['3d-human-exercise-model',728]]) {
       const page = await browser.newPage({viewport:{width:1360,height:870}});
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -31,7 +31,7 @@ for (const engine of [chromium, webkit]) {
         assert.equal(JSON.parse(await page.textContent('#inspect pre')).id, 'goblet-squat');
       }
       await page.check('#linked');
-      assert.equal(await page.locator('#results a').count(),697);
+      assert.equal(await page.locator('#results a').count(),708);
       await page.fill('#search','pause squat');
       await page.click('#results a[href="?id=pause-squat"]');
       await page.waitForSelector('#steps button[data-phase="hold"]');
@@ -56,6 +56,11 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.getAttribute('#links a:last-child', 'href'),
         'https://agrim.github.io/3d-human-exercise-model/embed.html?movekit=106&slug=dumbbell-goblet-squat');
       assert.match(await page.textContent('#title'), /Dumbbell Goblet Squat/i);
+      await page.goto(root + '?movekit=708&slug=thread-the-needle');
+      await page.waitForSelector('#play:enabled');
+      assert.match(await page.textContent('#title'), /Thread the needle/i);
+      await page.click('#steps button[data-phase="thread"]');
+      assert.equal(await page.textContent('#phase'), 'Thread');
       await page.goto(root + '?id=studio-lever-hip-flexion');
       await page.waitForSelector('#play:enabled');
       assert.equal(await page.textContent('#title'), 'Lever Hip Flexion');

@@ -1,7 +1,8 @@
 import unittest
+from math import dist
 from pathlib import Path
 
-from eml import Program, load
+from eml import Error, Program, load
 
 
 class Variants(unittest.TestCase):
@@ -71,13 +72,13 @@ class Catalog(unittest.TestCase):
                     self.assertLess(max(axis) - min(axis), .005)
 
     def test_every_id_has_a_dedicated_document(self):
-        self.assertEqual(set(self.links), {str(i) for i in range(1, 698)})
-        self.assertEqual(len(set(self.links.values())), 697)
+        self.assertEqual(set(self.links), {str(i) for i in range(1, 709)})
+        self.assertEqual(len(set(self.links.values())), 708)
         all_paths = [*self.root.glob("exercises/*.json"),
                      *self.root.glob("integrations/movekit/recipes/*.json"),
                      *self.root.glob("integrations/studio/recipes/*.json")]
-        self.assertEqual(len(all_paths), 716)
-        self.assertEqual(len({p.stem for p in all_paths}), 716)
+        self.assertEqual(len(all_paths), 727)
+        self.assertEqual(len({p.stem for p in all_paths}), 727)
         self.assertTrue({self.root / link for link in self.links.values()} <= set(all_paths))
         for path in all_paths:
             doc = load(path)
@@ -137,3 +138,113 @@ class Catalog(unittest.TestCase):
             bottom = min(p["position"][1] - p["dimensions"][1] / 2 for p in parts)
             with self.subTest(exercise=key):
                 self.assertAlmostEqual(support["position"][1] + bottom, 0, delta=.001)
+
+    def test_bands_lengthen_without_sliding_the_supports(self):
+        for key, fixed, travel in [(698, "leftHeel", .09), (699, "rightBall", .8)]:
+            frames = self.frames(key)
+            edge = load(self.root / self.links[str(key)])["connections"][0]
+            self.assertEqual(edge["kind"], "band")
+            lengths = []
+            for frame in frames:
+                self.assertLess(dist(frame["landmarks"][fixed], frames[0]["landmarks"][fixed]), .01)
+                lengths.append(dist(*(frame["equipment"][end["item"]]["sockets"][end["socket"]]
+                                      for end in (edge["from"], edge["to"]))))
+            self.assertGreater(max(lengths) - lengths[0], travel)
+            self.assertAlmostEqual(lengths[0], lengths[-1])
+            if key == 699:
+                self.assertLess(frames[0]["landmarks"]["leftGrip"][0], 0)
+                self.assertGreater(max(f["landmarks"]["leftGrip"][1] for f in frames), 1.8)
+
+    def test_cable_curl_and_pulldown_hold_both_grips(self):
+        for key, spacing in [(700, .33), (705, .38)]:
+            frames = self.frames(key)
+            for f in frames:
+                points = f["landmarks"]
+                self.assertAlmostEqual(dist(points["leftGrip"], points["rightGrip"]), spacing, delta=.002)
+                for side in ("left", "right"):
+                    grip = side + "Grip"
+                    self.assertLess(dist(points[grip], f["equipment"]["bar"]["sockets"][grip]), .002)
+                    if key == 700:
+                        elbow = side + "Forearm"
+                        self.assertLess(dist(f["positions"][elbow], frames[0]["positions"][elbow]), .002)
+            heights = [f["equipment"]["bar"]["position"][1] for f in frames]
+            self.assertGreater(max(heights) - heights[0] if key == 700 else heights[0] - min(heights), .5)
+
+    def test_machine_pivots_and_pad_positions(self):
+        for key, part, socket in [(702, "roller", "roller"), (704, "lever", "pad"), (706, "arm", "handle")]:
+            frames = self.frames(key)
+            for f in frames:
+                kit = f["equipment"]
+                for side in ("left", "right"):
+                    arm = kit[side + "-" + part]["sockets"]
+                    self.assertLess(dist(arm["pivot"], kit["station"]["sockets"][side + "Pivot"]), .002)
+                    if key != 702:
+                        self.assertLess(dist(arm["handle"], f["landmarks"][side + "Grip"]), .002)
+                    if key != 706:
+                        elbow = f["positions"][side + "Forearm"]
+                        gap = dist(arm[socket], elbow)
+                        if key == 702:
+                            self.assertTrue(.11 < gap < .16)
+                        else:
+                            self.assertLess(gap, .065)
+                if key == 706:
+                    self.assertLess(dist(f["landmarks"]["rightGrip"], frames[0]["landmarks"]["rightGrip"]), .002)
+            self.assertGreater(max(dist(f["landmarks"]["leftGrip"], frames[0]["landmarks"]["leftGrip"])
+                                   for f in frames), .8 if key == 706 else .30)
+
+        wrong = load(self.root / self.links["704"])
+        wrong["equipment"][1]["kind"] = "upper-arm-roller"
+        with self.assertRaises(Error) as failure:
+            Program(wrong).compile(16, strict=True)
+        self.assertEqual(failure.exception.code, "unknown-socket")
+
+    def test_calf_press_drives_forefoot_plate_without_a_leg_press(self):
+        frames = self.frames(701)
+        for f in frames:
+            plate = f["equipment"]["sled"]["position"]
+            for side in ("left", "right"):
+                for bone in ("Shin", "Foot"):
+                    joint = side + bone
+                    self.assertLess(dist(f["positions"][joint], frames[0]["positions"][joint]), .002)
+                self.assertAlmostEqual(f["landmarks"][side + "Ball"][2], plate[2], delta=.004)
+                self.assertLess(f["landmarks"][side + "Heel"][1], plate[1])
+        self.assertGreater(max(f["equipment"]["sled"]["position"][2] for f in frames), .91)
+
+    def test_ball_releases_lands_and_is_picked_up(self):
+        frames = self.frames(703)
+        heights = [f["equipment"]["ball"]["position"][1] for f in frames]
+        self.assertGreater(max(heights), 1.85)
+        self.assertAlmostEqual(min(heights), .13)
+        self.assertAlmostEqual(heights[0], heights[-1])
+        for f in frames:
+            ball = f["equipment"]["ball"]
+            if f["phase"] == "gather":
+                self.assertAlmostEqual(ball["position"][1], .13)
+            for side in ("left", "right"):
+                gap = dist(f["landmarks"][side + "Palm"], ball["sockets"][side + "Grip"])
+                if f["phase"] not in ("flight", "gather"):
+                    self.assertLess(gap, .002)
+                elif f["phase"] == "flight" and ball["position"][1] < .15:
+                    self.assertGreater(gap, .30)
+                heel = side + "Heel"
+                self.assertLess(dist(f["landmarks"][heel], frames[0]["landmarks"][heel]), .002)
+
+    def test_teaser_balance_and_threaded_reach(self):
+        teaser = self.frames(707)
+        peak = next(f for f in teaser if f["phase"] == "hold")
+        # The V balances on the pelvis, with the head and ankles on opposite sides.
+        hip = peak["positions"]["pelvis"]
+        self.assertLess(hip[1], .1)
+        self.assertLess(peak["positions"]["head"][2], hip[2] - .35)
+        for joint in ("head", "leftFoot", "rightFoot"):
+            self.assertLess(teaser[0]["positions"][joint][1], .12)
+            self.assertGreater(peak["positions"][joint][1] - hip[1], .5)
+        for side in ("left", "right"):
+            self.assertGreater(peak["positions"][side + "Foot"][2], hip[2] + .5)
+        thread = self.frames(708)
+        for f in thread:
+            for group, point in [("landmarks", "rightPalm"), ("positions", "leftShin"), ("positions", "rightShin")]:
+                self.assertLess(dist(f[group][point], thread[0][group][point]), .002)
+        reach = next(f for f in thread if f["phase"] == "hold")
+        self.assertLess(reach["landmarks"]["leftPalm"][0], reach["landmarks"]["rightPalm"][0] - .25)
+        self.assertLess(reach["positions"]["leftUpperArm"][1], .11)
