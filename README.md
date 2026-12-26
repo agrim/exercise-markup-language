@@ -28,9 +28,19 @@ python -m viewer
 
 For an installable CLI and library, run `python -m pip install .` from the checkout. The resulting `eml` command includes the registries, 108 recipes and portable anatomy buffers. The source checkout includes the interactive viewer. The editable V3 Blender master lives in the [model repository](https://github.com/agrim/3d-human-exercise-model/tree/main/V3).
 
+### V5 body shapes
+
+The detailed [3D Human Exercise Model](https://github.com/agrim/3d-human-exercise-model) and Simple Trainer support **Narrow**, **Standard** and **Broad**. Choose **Body shape** in a detailed viewer. Standard uses the original V4 mesh. The alternatives use a component of [Google GNM Body](https://github.com/google/GNM/blob/main/gnm/shape/README_BODY.md) projected onto the same surface and constrained near the floor and equipment. Shape selection is local to the player.
+
+Use `Program(recipe).demonstration(16, strict=True, surface=True)` for a V5 player. The optional `surfaceKey` identifies the resolved motion, the rig and the equipment for a precomputed contact mask. The detailed player requires a matching key in its own archive. Edited recipes, movement findings, legacy documents, travel and unknown sampling grids retain Standard when there is no verified mask. Restoring the verified recipe restores the selected shape. [The browser build and checks](website/README.md) cover both geometry profiles.
+
+The V5 shape data and its notices live in the model repository. EML 1.1 documents, the compact reference mesh, the CLI compiler and sensor profiles remain independent of this feature. The body shapes are illustrative. They do not measure the user or infer a pose from a camera.
+
 ### V4 demonstration playback
 
 Use `Program(recipe).demonstration(16, strict=True)` for display. The viewer, website and web exporter use this path for both JSON and fluent recipes. `Program.compile`, `sample` and the CLI compiler keep the authored reference motion for measurement and editing.
+
+Simple Trainer retains 727 exercises. Of those, 684 match the Studio muscle profiles and 42 have [separate MyoSim profiles](eml/trainer_profiles.py) for their exact documents. The figure-four dumbbell hip thrust uses general V4 dynamics because its pose fit exceeded the offline acceptance limit. All 727 have verified V5 shape masks. The extra controls add no entries to the 716-exercise Studio catalog.
 
 For EML 1.1 demonstrations, [whole-body coordination](eml/flow.py) follows the solved arm and leg paths. The spine turns with reach, the shoulder girdle shares elevation with the arm and the neck counters trunk motion. Free forearms can follow the upper arms with a short delay. A pad limits trunk movement. Standing balance estimates pressure shifts using segment masses, implements and acceleration. The estimated load is a visual default because EML has no measured load.
 

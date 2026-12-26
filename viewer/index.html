@@ -15,7 +15,13 @@
 <div class="player"><button id="play" disabled>Play</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Exercise phase" disabled><output id="clock">0.00 s</output></div>
 </section>
 <aside><div class="eyebrow">Exercise Markup Language / 1.1</div><h1 id="title">Loading anatomy…</h1>
-<p id="instructions"></p><label for="catalog">Catalog</label><select id="catalog" disabled></select>
+<p id="instructions"></p>
+<div id="body-control" hidden>
+<label for="body-shape" class="eyebrow">Body shape</label>
+<select id="body-shape"><option value="narrow">Narrow</option><option value="standard" selected>Standard</option><option value="broad">Broad</option></select>
+<span role="status"></span>
+</div>
+<label for="catalog">Catalog</label><select id="catalog" disabled></select>
 <label class="open" for="file">Open a local recipe<input id="file" type="file" accept=".json,application/json" aria-describedby="file-help"></label>
 <p id="file-help" class="hint">The selected JSON is sent to this viewer’s local server for preview. The original file is not changed.</p>
 <a id="source" class="source" target="_blank" rel="noopener">View recipe JSON ↗</a>

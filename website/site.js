@@ -1,4 +1,5 @@
 import { Atlas } from './mesh.js';
+import { enableBodyShapes } from './surface.js';
 import { adjustCamera } from './camera-controls.js';
 import { initial, inspect } from './project.js';
 
@@ -35,13 +36,22 @@ $('workspace').innerHTML = `
   <article aria-label="Exercise details">
     <small id="number"></small>
     <p id="instructions"></p>
+    <div id="body-control" hidden>
+      <label for="body-shape">Body shape</label>
+      <select id="body-shape">
+        <option value="narrow">Narrow</option>
+        <option value="standard" selected>Standard</option>
+        <option value="broad">Broad</option>
+      </select>
+      <span role="status"></span>
+    </div>
     <div><h3>Movement phases</h3><div id="steps"></div></div>
     <div><h3>Muscle roles</h3><div class="muscle"><span id="primary"></span></div><div class="muscle"><span id="secondary"></span></div></div>
     <div id="inspect"></div>
     <div id="links"></div>
   </article>`;
 document.querySelector('footer').innerHTML = `
-  <a href="ATTRIBUTION.md">V3 model credits</a> · <a href="LICENSE">EML license</a> ·
+  <a href="ATTRIBUTION.md">Model credits</a> · <a href="LICENSE">EML license</a> ·
   <a href="crosswalk.json" download>Download ID crosswalk</a><br>
   Exercise data by <a href="https://movekit.com">MoveKit</a>, licensed under
   <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
@@ -237,6 +247,7 @@ try {
     const assets = await Promise.all([get('model.json'),get('vertices.bin',true),get('indices.bin',true),get('equipment.json')]);
     model = assets[0];
     atlas = new Atlas(player,...assets);
+    enableBodyShapes(atlas, $('body-control'), './', assets[1], assets[2]);
   } catch { unavailable(); }
   window.addEventListener('popstate', select);
   await select();

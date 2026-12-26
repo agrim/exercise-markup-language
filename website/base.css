@@ -31,6 +31,9 @@ button,select,input[type=search],.download{background:var(--panel);color:inherit
 input[type=search]{width:100%;cursor:text}
 input[type=checkbox]{width:18px;height:18px}
 select{max-width:100%}
+#body-control label{display:block;font-weight:600;margin-bottom:6px}
+#body-control select{width:100%;height:44px}
+#body-control [role=status]:not(:empty){display:block;margin-top:8px;color:var(--muted)}
 button:hover,.download:hover{background:var(--soft);color:var(--accent)}
 :focus-visible{outline:3px solid #39a1fc;outline-offset:-3px}
 #results{overflow:auto;padding:6px;scrollbar-width:thin}

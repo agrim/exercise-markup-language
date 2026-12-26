@@ -1,4 +1,4 @@
-"""Build static Pages sites with self-contained EML and V3 resources."""
+"""Build the compact EML site or the detailed model studio with optional V5 surfaces."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import hashlib
@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from eml import Program, load
 from eml.ground import preview_fps
+from eml.surface import surface_resources
 from integrations.movekit.bridge import join
 
 
@@ -26,7 +27,8 @@ def compile_motion(pair):
         raise ValueError(f"Unexpected recipe identity {path}")
     try:
         program = Program(doc)
-        clip = program.demonstration(preview_fps(program, 16), strict=True)
+        clip = program.demonstration(preview_fps(program, 16), strict=True,
+                                     surface=(out / "surface.json").is_file())
     except Exception as error:
         raise ValueError(f"{path.name}: {error}") from error
     if doc["repeat"]["mode"] != "hold" and all(
@@ -35,7 +37,7 @@ def compile_motion(pair):
         raise ValueError(f"No motion in {path}")
     emit(out / "clips" / path.name, clip)
     shutil.copyfile(path, out / "recipes" / path.name)
-    return doc
+    return doc, clip.get("surfaceKey")
 
 
 def build(out, db, model):
@@ -46,6 +48,7 @@ def build(out, db, model):
     if set(matches) != set(rows) or len(set(matches.values())) != len(matches):
         raise ValueError("Every source ID needs an independent EML recipe")
     anatomy = ROOT / "anatomy"
+    optional = {}
     if model:
         runtime = model / "Revision/Sources/ExerciseDummy/Resources"
         for name in ("vertices.bin", "indices.bin", "model.json", "ATTRIBUTION.md"):
@@ -63,6 +66,8 @@ def build(out, db, model):
                     or (detailed / "indices.bin").stat().st_size != 4 * mesh["indexCount"]):
                 raise ValueError("Incomplete V4 anatomy, check Git LFS")
             anatomy = detailed
+            if (model / "V5/Resources").is_dir():
+                optional = surface_resources(anatomy, model / "V5/Resources")
         recipes.append(model / "V3/Examples/squat-and-curl.json")
     out.mkdir(parents=True, exist_ok=False)
     (out / "clips").mkdir()
@@ -70,7 +75,9 @@ def build(out, db, model):
     (out / ".nojekyll").touch()
     for name in ("vertices.bin", "indices.bin", "model.json", "ATTRIBUTION.md"):
         shutil.copyfile(anatomy / name, out / name)
-    for name in ("viewer/mesh.js", "viewer/camera-controls.js", "library/equipment.json",
+    for name, path in optional.items():
+        shutil.copyfile(path, out / name)
+    for name in ("viewer/mesh.js", "viewer/surface.js", "viewer/camera-controls.js", "library/equipment.json",
                  "website/site.js", "website/base.css", "LICENSE"):
         shutil.copyfile(ROOT / name, out / Path(name).name)
     for name in ("index.html", "project.css", "project.js"):
@@ -79,9 +86,12 @@ def build(out, db, model):
     if len({p.stem for p in recipes}) != len(recipes):
         raise ValueError("Duplicate recipe ID")
     catalog = []
+    surfaces = load(out / "surface.json")["keys"] if optional else {}
     with ProcessPoolExecutor(max_workers=4) as workers:
         docs = list(workers.map(compile_motion, ((path, out) for path in recipes)))
-    for path, doc in zip(recipes, docs, strict=True):
+    for path, (doc, surface) in zip(recipes, docs, strict=True):
+        if optional and surface not in surfaces:
+            raise ValueError(f"Rebuild V5 contact data for {path.name} before publishing")
         key = doc["id"]
         linked = [{"id": k, "slug": rows[k]["slug"], "name": rows[k]["name"],
                    "aliases": rows[k]["aliases"]} for k, v in matches.items() if ROOT / v == path]
@@ -98,6 +108,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--movekit", type=Path, required=True)
-    parser.add_argument("--model", type=Path, help="Build the model site using this V3 checkout")
+    parser.add_argument("--model", type=Path, help="Build the studio using this 3D-HEM checkout")
     args = parser.parse_args()
     build(args.out, args.movekit, args.model)

@@ -319,7 +319,8 @@ export class Atlas {
         gl.uniform4fv(this.body.u.wristPivots,this.wristJoints.flatMap(j=>[...j.position,j.parent]));
       }
       this.vao=resource(gl,this.resources,'VertexArray');gl.bindVertexArray(this.vao);
-      dataBuffer(gl,this.resources,gl.ARRAY_BUFFER,vertices);dataBuffer(gl,this.resources,gl.ELEMENT_ARRAY_BUFFER,indices);
+      this.bindBuffer=dataBuffer(gl,this.resources,gl.ARRAY_BUFFER,vertices);
+      dataBuffer(gl,this.resources,gl.ELEMENT_ARRAY_BUFFER,indices);
       for(const [slot,n,type,off,integer,normalized] of [[0,3,gl.FLOAT,0,false,false],[1,3,gl.FLOAT,12,false,false],
         [2,4,gl.UNSIGNED_BYTE,24,true,false],[3,4,gl.UNSIGNED_BYTE,28,false,true],[4,1,gl.UNSIGNED_INT,32,true,false],[5,1,gl.UNSIGNED_INT,36,true,false]]) {
         gl.enableVertexAttribArray(slot);if(integer)gl.vertexAttribIPointer(slot,n,type,40,off);else gl.vertexAttribPointer(slot,n,type,normalized,40,off);
@@ -360,6 +361,8 @@ export class Atlas {
   dispose() {
     if(this.disposed)return;
     this.disposed=true;
+    this.surface?.dispose();
+    this.surface=null;
     this.resizeObserver?.disconnect();
     for(const {type,handler,options} of this.listeners)this.canvas.removeEventListener(type,handler,options);
     this.listeners.length=0;
@@ -376,7 +379,22 @@ export class Atlas {
     this.clip=null;this.frame=null;this.bounds=null;this.model=null;this.kit=null;
   }
   scaleZoom(scale){if(!this.disposed)this.zoom=Math.max(.45,Math.min(3.5,this.zoom*scale));}
-  setClip(clip){if(this.disposed)return;this.clip=clip;this.bounds=extent(clip,this.model.joints,this.kit);this.time=0;this.camera('recipe');}
+  setClip(clip){
+    if(this.disposed)return;
+    this.clip=clip;
+    this.surface?.select(clip);
+    this.bounds=extent(clip,this.model.joints,this.kit);
+    this.time=0;
+    this.camera('recipe');
+  }
+  replaceBind(bytes) {
+    if(this.disposed)return;
+    if(bytes.byteLength!==this.model.vertexCount*40)throw new Error('Unexpected bind buffer length');
+    const gl=this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.bindBuffer);
+    // Keep the original V4 corrective stream after the bind records.
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,bytes);
+  }
   camera(view){
     if(this.disposed)return;
     const [yaw,pitch]=({front:[0,8],side:[90,8],back:[180,8]})[view]||this.clip?.camera||[25,8];

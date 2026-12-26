@@ -10,13 +10,40 @@ for (const engine of [chromium, webkit]) {
     for (const [name,count] of [['exercise-markup-language',716],['3d-human-exercise-model',717]]) {
       const page = await browser.newPage({viewport:{width:1360,height:870}});
       const errors = [];
+      const downloads = [];
       page.on('pageerror', error => errors.push(error.message));
+      page.on('request', request => {
+        if (request.url().endsWith('/surface.bin')) downloads.push(request.url());
+      });
       const root = base + '/' + name + '/';
       await page.goto(root);
       await page.locator('#play:enabled').waitFor({timeout:20000});
       assert.equal(await page.locator('#results a').count(), count);
       assert.equal(await page.evaluate(() => scrollY), 0);
+      const shapes = page.locator('#body-shape');
+      if (name.startsWith('3d')) {
+        await shapes.waitFor();
+        assert.equal(await shapes.inputValue(), 'standard');
+      } else {
+        assert(await shapes.isHidden());
+      }
+      assert.equal(downloads.length, 0);
       await page.screenshot({path:'out/' + name + '-' + engine.name() + '.png'});
+      if (name.startsWith('3d')) {
+        const canvas = page.locator('#canvas');
+        const before = await canvas.screenshot();
+        const time = await page.inputValue('#time');
+        for (const shape of ['broad','standard','narrow']) {
+          await shapes.selectOption(shape);
+          await page.waitForSelector('#body-shape:not([aria-busy])');
+          assert.equal(await shapes.inputValue(), shape);
+          assert.equal(await page.textContent('#body-control [role=status]'), '');
+          assert.equal(await page.inputValue('#time'), time);
+          const image = await canvas.screenshot();
+          assert.equal(before.equals(image), shape === 'standard');
+        }
+        assert.equal(downloads.length, 1);
+      }
       await page.click('#play');
       await page.waitForFunction(() => document.querySelector('#play').textContent === 'Pause' &&
         Number(document.querySelector('#time').value) > .05);
@@ -37,10 +64,19 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#steps button[data-phase="hold"]');
       await page.click('#steps button[data-phase="hold"]');
       assert.equal(await page.textContent('#phase'),'Hold');
+      if (name.startsWith('3d')) {
+        await page.waitForSelector('#body-shape:not([aria-busy])');
+        assert.equal(await shapes.inputValue(), 'narrow');
+        assert.equal(downloads.length, 1);
+      }
       await page.setViewportSize({width:375,height:812});
       await page.goto(root + '?movekit=357');
       await page.waitForSelector('#play:enabled');
       assert.match(await page.textContent('#title'), /Two-Dumbbell/);
+      if (name.startsWith('3d')) {
+        await shapes.waitFor();
+        assert((await shapes.boundingBox()).height >= 44, 'Body shape needs a full-height touch target');
+      }
       await page.screenshot({path:'out/' + name + '-mobile-' + engine.name() + '.png',fullPage:true});
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.click('#mobile');

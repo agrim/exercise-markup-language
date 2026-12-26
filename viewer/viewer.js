@@ -1,4 +1,5 @@
 import {Atlas} from './mesh.js';
+import {enableBodyShapes} from './surface.js';
 import {adjustCamera} from './camera-controls.js';
 const el = id=>document.getElementById(id);
 async function request(path,options) {
@@ -172,6 +173,7 @@ try {
     request('/anatomy/indices.bin').then(x=>x.arrayBuffer()),request('/library/equipment.json').then(x=>x.json()),request('/api/catalog').then(x=>x.json())]);
   kits={'1.0':await request('/compat/1.0/library/equipment.json').then(r=>r.json()),'1.1':equipment};
   atlas=new Atlas(el('anatomy'),model,vertices,indices,equipment);atlas.renderingSkipped=canvasRenderingSkipped;catalog=entries;
+  enableBodyShapes(atlas,el('body-control'),'/anatomy/',vertices,indices);
   const groups={};for(const [path,row] of Object.entries(entries)){
     const section=path.startsWith('exercises/')?'Catalog':'Examples';
     if(!groups[section]){groups[section]=document.createElement('optgroup');groups[section].label=section;el('catalog').append(groups[section]);}

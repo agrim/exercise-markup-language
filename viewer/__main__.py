@@ -37,6 +37,7 @@ class PreviewServer(ThreadingHTTPServer):
     def __init__(self, address, fps):
         super().__init__(address, Viewer)
         self.fps = fps
+        self.surfaces = (ROOT / "anatomy/surface.json").is_file()
         self.lock = Lock()
         self.signature = None
 
@@ -115,7 +116,7 @@ class Viewer(BaseHTTPRequestHandler):
                     },
                     422,
                 )
-            self.json(program.demonstration(fps, strict=False))
+            self.json(program.demonstration(fps, strict=False, surface=self.server.surfaces))
         except (Error, TypeError, KeyError, ValueError) as error:
             self.json({"error": str(error)}, 422)
 
@@ -149,6 +150,7 @@ class Viewer(BaseHTTPRequestHandler):
                 "/index.html": "viewer/index.html",
                 "/viewer.js": "viewer/viewer.js",
                 "/mesh.js": "viewer/mesh.js",
+                "/surface.js": "viewer/surface.js",
                 "/camera-controls.js": "viewer/camera-controls.js",
                 "/style.css": "viewer/style.css",
                 "/anatomy/model.json": "anatomy/model.json",
@@ -158,6 +160,9 @@ class Viewer(BaseHTTPRequestHandler):
                 "/library/equipment.json": "library/equipment.json",
                 "/compat/1.0/library/equipment.json": "compat/1.0/library/equipment.json",
             }
+            if self.server.surfaces:
+                for name in ("surface.json", "surface.bin", "GNM-LICENSE.txt"):
+                    allowed["/anatomy/" + name] = "anatomy/" + name
             if url.path not in allowed:
                 return self.send_error(404)
             path = ROOT / allowed[url.path]
