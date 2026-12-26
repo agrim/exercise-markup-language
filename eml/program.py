@@ -672,11 +672,18 @@ class Program:
             out["sideFocus"] = self.focus
         return out
 
-    def demonstration(self, fps, strict=True):
-        """Compile a display clip with support-aware secondary motion."""
+    def demonstration(self, fps, strict=True, *, surface=False):
+        """Compile display motion, optionally identifying an audited surface variant."""
         from .demonstration import demonstrate
 
         from .alignment import aligned
 
         display = aligned(self)
-        return demonstrate(display, display.compile(fps, strict=strict), recipe=self)
+        clip = demonstrate(display, display.compile(fps, strict=strict), recipe=self)
+        if surface:
+            from .surface import surface_key
+
+            key = surface_key(self, clip)
+            if key is not None:
+                clip["surfaceKey"] = key
+        return clip
