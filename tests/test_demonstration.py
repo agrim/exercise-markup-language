@@ -252,8 +252,12 @@ class DemonstrationTests(TestCase):
             self.assertEqual(preview_fps(Program(doc), 12), 12)
 
     def test_baked_controls_are_bounded_and_only_apply_to_exact_recipes(self):
-        from eml.physiology import Profile
+        from eml.physiology import Profile, TRAINER
         from eml.baked import MUSCLES, OPTICAL
+        self.assertFalse(TRAINER.keys() & MUSCLES.keys())
+        self.assertEqual(len(TRAINER), 42)
+        self.assertTrue(all(len(bytes.fromhex(row)) == 250 for row in TRAINER.values()))
+        self.assertNotIn("107ce1585dec4d9b", TRAINER)  # Unresolved figure-four pose fit.
         self.assertTrue(set(OPTICAL).issubset(MUSCLES))
         self.assertTrue(all(len(bytes.fromhex(row)) == 250 for row in MUSCLES.values()))
         p = exercise("bodyweight-squat")

@@ -5,6 +5,7 @@ from math import sin, pi
 from .baked import MUSCLES, OPTICAL
 from .flow import bend
 from .retime import fingerprint
+from .trainer_profiles import PROFILES as TRAINER
 
 
 def interpolate(rows, u):
@@ -19,8 +20,11 @@ class Profile:
         self.duration = program.duration
         self.load = None
         self.capture = None
-        if key in MUSCLES:
-            raw = bytes.fromhex(MUSCLES[key])
+        # Trainer has a few distinct resolved documents under the same IDs.
+        # A profile always belongs to one exact recipe, regardless of the host.
+        encoded = MUSCLES.get(key) or TRAINER.get(key)
+        if encoded:
+            raw = bytes.fromhex(encoded)
             self.load = [
                 [x / 255 for x in raw[i : i + 10]] for i in range(0, len(raw), 10)
             ]
